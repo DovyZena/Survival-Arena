@@ -1,38 +1,78 @@
-
 namespace MyGame;
-
-public class Player
-{
-    public int Id { get; set; }
-    public float X { get; set; }
-    public float Y { get; set; }
-    public float VX { get; set; }
-    public float VY { get; set; }
-    public string Color { get; set; } = "Blue";
-}
 
 public class GameState
 {
     private readonly object _lock = new();
+
     public Dictionary<int, Player> Players { get; } = new();
     public Dictionary<string, int> ConnToPlayer { get; } = new();
-    private int _nextPlayerId = 1;
+
     public int Width { get; } = 800;
     public int Height { get; } = 600;
-    public float Speed { get; } = 200f;
 
-    public int AddOrGetPlayer(string connectionId)
+    public void InitializeFromLobby(List<Player> lobbyPlayers)
     {
         lock (_lock)
         {
-            if (ConnToPlayer.TryGetValue(connectionId, out var pid)) return pid;
-            if (Players.Count >= 3) return 0;
-            var id = _nextPlayerId++;
-            var p = new Player { Id = id, X = id == 1 ? 100 : id == 2 ? 700 : 500, Y = 300, VX = 0, VY = 0, Color = id == 1 ? "Blue" : id == 2 ? "Red" : "Green" };
-            Players[id] = p;
-            ConnToPlayer[connectionId] = id;
-            return id;
+            Players.Clear();
+            ConnToPlayer.Clear();
+
+            foreach (var lobbyPlayer in lobbyPlayers)
+            {
+                var player = new Player
+                {
+                    Id = lobbyPlayer.Id,
+                    ConnectionId = lobbyPlayer.ConnectionId,
+                    Name = lobbyPlayer.Name,
+                    Ready = lobbyPlayer.Ready,
+
+                    // Starting positions
+                    X = GetStartX(lobbyPlayer.Id),
+                    Y = GetStartY(lobbyPlayer.Id),
+
+                    VX = 0,
+                    VY = 0,
+
+                    Color = GetPlayerColor(lobbyPlayer.Id),
+
+                    Health = 100,
+                    MaxHealth = 100,
+                    Coins = 0,
+                    Score = 0,
+                    Speed = 200f
+                };
+
+                Players[player.Id] = player;
+                ConnToPlayer[player.ConnectionId] = player.Id;
+            }
         }
+    }
+
+    private float GetStartX(int id)
+    {
+        return id switch
+        {
+            1 => 100,
+            2 => 700,
+            3 => 500,
+            _ => 100
+        };
+    }
+
+    private float GetStartY(int id)
+    {
+        return 300;
+    }
+
+    private string GetPlayerColor(int id)
+    {
+        return id switch
+        {
+            1 => "Blue",
+            2 => "Red",
+            3 => "Green",
+            _ => "White"
+        };
     }
 
     public void RemovePlayer(string connectionId)
@@ -51,11 +91,12 @@ public class GameState
     {
         lock (_lock)
         {
-            if (!ConnToPlayer.TryGetValue(connectionId, out var pid)) return;
-            if (Players.TryGetValue(pid, out var p))
+            if (!ConnToPlayer.TryGetValue(connectionId, out var pid))
+                return;
+
+            if (Players.TryGetValue(pid, out var player))
             {
-                p.VX = vx * Speed;
-                p.VY = vy * Speed;
+                player.Move(vx, vy);
             }
         }
     }
@@ -66,7 +107,18 @@ public class GameState
         {
             return new Snapshot
             {
-                Players = Players.Values.Select(p => new PlayerSnapshot { Id = p.Id, X = p.X, Y = p.Y, Color = p.Color }).ToList()
+                Players = Players.Values
+                    .Select(p => new PlayerSnapshot
+                    {
+                        Id = p.Id,
+                        Name = p.Name,
+                        X = p.X,
+                        Y = p.Y,
+                        Health = p.Health,
+                        Score = p.Score,
+                        Color = p.Color
+                    })
+                    .ToList()
             };
         }
     }
@@ -75,12 +127,22 @@ public class GameState
     {
         lock (_lock)
         {
-            foreach (var p in Players.Values)
+            foreach (var player in Players.Values)
             {
-                p.X += p.VX * seconds;
-                p.Y += p.VY * seconds;
-                p.X = (float)Math.Clamp(p.X, 0, Width - 50);
-                p.Y = (float)Math.Clamp(p.Y, 0, Height - 50);
+                player.X += player.VX * seconds;
+                player.Y += player.VY * seconds;
+
+                player.X = Math.Clamp(
+                    player.X,
+                    0,
+                    Width - 50
+                );
+
+                player.Y = Math.Clamp(
+                    player.Y,
+                    0,
+                    Height - 50
+                );
             }
         }
     }
@@ -93,8 +155,11 @@ public class GameState
     public class PlayerSnapshot
     {
         public int Id;
+        public string Name = "";
         public float X;
         public float Y;
+        public int Health;
+        public int Score;
         public string Color = "Blue";
     }
 }
