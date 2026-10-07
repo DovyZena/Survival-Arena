@@ -20,10 +20,6 @@ public class GameHub : Hub
             _gameState);
     }
 
-    // =========================
-    // JOIN LOBBY
-    // =========================
-
     public async Task<int> Join()
     {
         int playerId =
@@ -44,11 +40,6 @@ public class GameHub : Hub
         return playerId;
     }
 
-
-    // =========================
-    // SET NAME
-    // =========================
-
     public async Task SetName(string name)
     {
         var player = _lobby
@@ -68,11 +59,6 @@ public class GameHub : Hub
             _lobby.GetPlayers());
     }
 
-
-    // =========================
-    // READY
-    // =========================
-
     public async Task SetReady(bool ready)
     {
         var player = _lobby
@@ -87,13 +73,10 @@ public class GameHub : Hub
             player.Id,
             ready);
 
-        // Update lobby for everyone
         await Clients.All.SendAsync(
             "LobbyPlayers",
             _lobby.GetPlayers());
 
-
-        // Check if everybody is ready
         if (_lobby.IsReady())
         {
             bool started =
@@ -107,11 +90,6 @@ public class GameHub : Hub
         }
     }
 
-
-    // =========================
-    // PLAYER INPUT
-    // =========================
-
     public Task SendInput(float vx, float vy)
     {
         _gameState.SetInput(
@@ -121,11 +99,6 @@ public class GameHub : Hub
 
         return Task.CompletedTask;
     }
-
-
-    // =========================
-    // DISCONNECT
-    // =========================
 
     public override async Task OnDisconnectedAsync(
         Exception? exception)

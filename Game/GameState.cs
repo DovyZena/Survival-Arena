@@ -132,17 +132,9 @@ public class GameState
                 player.X += player.VX * seconds;
                 player.Y += player.VY * seconds;
 
-                player.X = Math.Clamp(
-                    player.X,
-                    0,
-                    Width - 50
-                );
+                player.X = Math.Clamp(player.X, 0, Width - 50);
 
-                player.Y = Math.Clamp(
-                    player.Y,
-                    0,
-                    Height - 50
-                );
+                player.Y = Math.Clamp(player.Y, 0, Height - 50);
             }
         }
     }
