@@ -7,11 +7,6 @@ let playerId = 0;
 let joined = false;
 let ready = false;
 
-
-// -------------------------
-// Connection
-// -------------------------
-
 connection.start()
     .then(() => {
 
@@ -22,11 +17,6 @@ connection.start()
 
     })
     .catch(console.error);
-
-
-// -------------------------
-// Join lobby
-// -------------------------
 
 document.getElementById("joinButton").addEventListener("click", () => {
 
@@ -61,11 +51,6 @@ document.getElementById("joinButton").addEventListener("click", () => {
         .catch(console.error);
 });
 
-
-// -------------------------
-// Lobby players
-// -------------------------
-
 connection.on("LobbyPlayers", players => {
 
     const container =
@@ -88,11 +73,6 @@ connection.on("LobbyPlayers", players => {
     });
 });
 
-
-// -------------------------
-// Ready
-// -------------------------
-
 document.getElementById("readyButton").addEventListener("click", () => {
 
     if (!joined)
@@ -112,11 +92,6 @@ document.getElementById("readyButton").addEventListener("click", () => {
         .catch(console.error);
 });
 
-
-// -------------------------
-// Game started
-// -------------------------
-
 connection.on("GameStarted", () => {
 
     console.log("Game started!");
@@ -126,11 +101,6 @@ connection.on("GameStarted", () => {
 
     refreshFrame();
 });
-
-
-// -------------------------
-// Movement
-// -------------------------
 
 const keys = {};
 
@@ -192,11 +162,6 @@ function sendInput() {
         vy
     ).catch(console.error);
 }
-
-
-// -------------------------
-// Game frame
-// -------------------------
 
 function refreshFrame() {
 
