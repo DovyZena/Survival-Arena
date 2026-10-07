@@ -6,9 +6,51 @@
 </head>
 
 <body>
-    <img id="gameFrame" alt="game frame" width="800" height="600">
+
+    <!-- LOBBY -->
+    <div id="lobby">
+        <h1>Survival Arena</h1>
+
+        <input
+            id="nameInput"
+            type="text"
+            placeholder="Your name"
+            maxlength="20"
+        >
+
+        <button id="joinButton">
+            Join
+        </button>
+
+        <p id="status">Connecting...</p>
+
+        <h3>Players</h3>
+
+        <div id="players"></div>
+
+        <button id="readyButton" disabled>
+            Ready
+        </button>
+    </div>
+
+
+    <!-- GAME -->
+    <div id="game">
+
+        <h1>Game</h1>
+
+        <img
+            id="gameFrame"
+            alt="game frame"
+            width="800"
+            height="600"
+        >
+
+    </div>
+
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
     <script src="game.js"></script>
+
 </body>
 </html>

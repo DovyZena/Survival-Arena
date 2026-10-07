@@ -1,9 +1,40 @@
 body {
     margin: 0;
     text-align: center;
+    font-family: Arial, sans-serif;
 }
 
-#gameFrame, canvas {
+#lobby {
+    width: 400px;
+    margin: 100px auto;
+}
+
+#game {
+    display: none;
+}
+
+input {
+    padding: 8px;
+    font-size: 16px;
+}
+
+button {
+    padding: 8px 16px;
+    margin: 5px;
+    cursor: pointer;
+}
+
+#players {
+    margin: 20px 0;
+}
+
+.player {
+    padding: 8px;
+    margin: 5px;
+    border: 1px solid #ccc;
+}
+
+#gameFrame {
     width: 800px;
     height: 600px;
     border: 2px solid black;
