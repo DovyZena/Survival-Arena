@@ -12,12 +12,9 @@ public class GameHub : Hub
     {
         _gameState = gameState;
 
-        // Your own Singleton implementations
         _lobby = Lobby.GetInstance();
 
-        _gameManager = GameManager.GetInstance(
-            _lobby,
-            _gameState);
+        _gameManager = GameManager.GetInstance(_lobby, _gameState);
     }
 
     public async Task<int> Join()
@@ -27,15 +24,12 @@ public class GameHub : Hub
 
         if (playerId == 0)
         {
-            await Clients.Caller.SendAsync(
-                "LobbyFull");
+            await Clients.Caller.SendAsync("LobbyFull");
 
             return 0;
         }
 
-        await Clients.All.SendAsync(
-            "LobbyPlayers",
-            _lobby.GetPlayers());
+        await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
 
         return playerId;
     }
@@ -50,13 +44,9 @@ public class GameHub : Hub
         if (player == null)
             return;
 
-        _lobby.SetPlayerName(
-            player.Id,
-            name);
+        _lobby.SetPlayerName(player.Id, name);
 
-        await Clients.All.SendAsync(
-            "LobbyPlayers",
-            _lobby.GetPlayers());
+        await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
     }
 
     public async Task SetReady(bool ready)
@@ -69,13 +59,9 @@ public class GameHub : Hub
         if (player == null)
             return;
 
-        _lobby.SetReady(
-            player.Id,
-            ready);
+        _lobby.SetReady(player.Id, ready);
 
-        await Clients.All.SendAsync(
-            "LobbyPlayers",
-            _lobby.GetPlayers());
+        await Clients.All.SendAsync( "LobbyPlayers", _lobby.GetPlayers());
 
         if (_lobby.IsReady())
         {
@@ -84,34 +70,25 @@ public class GameHub : Hub
 
             if (started)
             {
-                await Clients.All.SendAsync(
-                    "GameStarted");
+                await Clients.All.SendAsync("GameStarted");
             }
         }
     }
 
     public Task SendInput(float vx, float vy)
     {
-        _gameState.SetInput(
-            Context.ConnectionId,
-            vx,
-            vy);
+        _gameState.SetInput(Context.ConnectionId, vx, vy);
 
         return Task.CompletedTask;
     }
 
-    public override async Task OnDisconnectedAsync(
-        Exception? exception)
+    public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        _lobby.RemovePlayer(
-            Context.ConnectionId);
+        _lobby.RemovePlayer(Context.ConnectionId);
 
-        _gameState.RemovePlayer(
-            Context.ConnectionId);
+        _gameState.RemovePlayer(Context.ConnectionId);
 
-        await Clients.All.SendAsync(
-            "LobbyPlayers",
-            _lobby.GetPlayers());
+        await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
 
         await base.OnDisconnectedAsync(exception);
     }
