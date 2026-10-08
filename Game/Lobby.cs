@@ -24,7 +24,6 @@ public class Lobby
     {
         lock (_lock)
         {
-            // Don't add the same connection twice
             var existing = players.Values
                 .FirstOrDefault(p => p.ConnectionId == connectionId);
 
@@ -105,7 +104,6 @@ public class Lobby
     {
         lock (_lock)
         {
-            // Return copies, not the actual lobby objects
             return players.Values
                 .Select(p => new Player
                 {
