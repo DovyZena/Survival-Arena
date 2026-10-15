@@ -33,11 +33,11 @@ public class GameState
                     VX = 0,
                     VY = 0,
 
-                    Color = GetPlayerColor(lobbyPlayer.Id),
+                    Color = lobbyPlayer.Color,
 
                     Health = 100,
                     MaxHealth = 100,
-                    Coins = 0,
+                    Coins = lobbyPlayer.Coins,
                     Score = 0,
                     Speed = 200f
                 };

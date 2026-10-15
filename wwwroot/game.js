@@ -1,4 +1,4 @@
-const connection = new signalR.HubConnectionBuilder()
+﻿const connection = new signalR.HubConnectionBuilder()
     .withUrl('/gameHub')
     .withAutomaticReconnect()
     .build();
@@ -7,13 +7,43 @@ let playerId = 0;
 let joined = false;
 let ready = false;
 
+function getSessionToken() {
+    let token = sessionStorage.getItem("survivalArenaSessionToken");
+    if (!token) {
+        token = crypto.randomUUID();
+        sessionStorage.setItem("survivalArenaSessionToken", token);
+    }
+    return token;
+}
+
+function showJoinedLobby(name, resumed = false) {
+    document.getElementById("nameInput").value = name;
+    document.getElementById("nameInput").disabled = true;
+    document.getElementById("joinButton").disabled = true;
+    document.getElementById("readyButton").disabled = false;
+    document.getElementById("shopButton").disabled = false;
+    document.getElementById("status").innerText = resumed
+        ? "Returned to lobby. Press Ready when you are ready."
+        : "Joined lobby. Press Ready.";
+}
+
 connection.start()
-    .then(() => {
+    .then(async () => {
 
         console.log("Connected");
 
         document.getElementById("status").innerText =
             "Connected. Enter your name.";
+
+        const savedName = sessionStorage.getItem("survivalArenaPlayerName");
+        if (savedName) {
+            const id = await connection.invoke("Join", getSessionToken());
+            if (!id) throw new Error("Could not rejoin the lobby.");
+            playerId = id;
+            joined = true;
+            await connection.invoke("SetName", savedName);
+            showJoinedLobby(savedName, true);
+        }
 
     })
     .catch(console.error);
@@ -28,7 +58,10 @@ document.getElementById("joinButton").addEventListener("click", () => {
         return;
     }
 
-    connection.invoke("Join")
+    const token = getSessionToken();
+    sessionStorage.setItem("survivalArenaPlayerName", name);
+
+    connection.invoke("Join", token)
         .then(id => {
 
             playerId = id;
@@ -40,12 +73,7 @@ document.getElementById("joinButton").addEventListener("click", () => {
         })
         .then(() => {
 
-            document.getElementById("nameInput").disabled = true;
-            document.getElementById("joinButton").disabled = true;
-            document.getElementById("readyButton").disabled = false;
-
-            document.getElementById("status").innerText =
-                "Joined lobby. Press Ready.";
+            showJoinedLobby(name);
 
         })
         .catch(console.error);
@@ -66,13 +94,27 @@ connection.on("LobbyPlayers", players => {
 
         div.innerText =
             player.name +
-            (player.ready ? " - READY" : " - NOT READY");
+            (player.ready ? " - READY" : " - NOT READY") +
+            ` - ${player.coins} coins`;
 
         container.appendChild(div);
 
     });
 });
 
+document.getElementById("shopButton").addEventListener("click", async () => {
+    if (!joined) return;
+
+    try {
+        await connection.invoke("SetReady", false);
+        ready = false;
+        document.getElementById("readyButton").disabled = false;
+        document.getElementById("status").innerText = "Unready. You can ready up again from the lobby.";
+        window.location.assign("/shop.html");
+    } catch (error) {
+        console.error(error);
+    }
+});
 document.getElementById("readyButton").addEventListener("click", () => {
 
     if (!joined)
@@ -179,3 +221,4 @@ function refreshFrame() {
 
 
 setInterval(refreshFrame, 100);
+

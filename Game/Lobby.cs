@@ -6,6 +6,7 @@ public class Lobby
     private readonly object _lock = new();
 
     private readonly Dictionary<int, Player> players = new();
+    private readonly Dictionary<int, string> sessionTokens = new();
 
     private int nextPlayerId = 1;
 
@@ -20,7 +21,7 @@ public class Lobby
         return instance;
     }
 
-    public int AddPlayer(string connectionId)
+    public int AddPlayer(string connectionId, string sessionToken)
     {
         lock (_lock)
         {
@@ -29,6 +30,15 @@ public class Lobby
 
             if (existing != null)
                 return existing.Id;
+
+            var returningPlayer = sessionTokens
+                .FirstOrDefault(entry => entry.Value == sessionToken);
+            if (returningPlayer.Value != null && players.TryGetValue(returningPlayer.Key, out var returning))
+            {
+                returning.ConnectionId = connectionId;
+                returning.Ready = false;
+                return returning.Id;
+            }
 
             if (players.Count >= MaxPlayers)
                 return 0;
@@ -40,8 +50,10 @@ public class Lobby
                 Id = id,
                 ConnectionId = connectionId,
                 Name = $"Player {id}",
-                Ready = false
+                Ready = false,
+                Coins = 100
             };
+            sessionTokens[id] = sessionToken;
 
             return id;
         }
@@ -69,7 +81,7 @@ public class Lobby
         }
     }
 
-    public void RemovePlayer(string connectionId)
+    public bool RemovePlayer(string connectionId)
     {
         lock (_lock)
         {
@@ -79,7 +91,11 @@ public class Lobby
             if (player != null)
             {
                 players.Remove(player.Id);
+                sessionTokens.Remove(player.Id);
+                return true;
             }
+
+            return false;
         }
     }
 
@@ -111,9 +127,20 @@ public class Lobby
                     ConnectionId = p.ConnectionId,
                     Name = p.Name,
                     Ready = p.Ready,
-                    Color = p.Color
+                    Color = p.Color,
+                    Coins = p.Coins
                 })
                 .ToList();
+        }
+    }
+
+    public bool ExecutePlayerCommand(int playerId, Func<Player, bool> execute)
+    {
+        lock (_lock)
+        {
+            if (!players.TryGetValue(playerId, out var player))
+                return false;
+            return execute(player);
         }
     }
 
@@ -122,6 +149,7 @@ public class Lobby
         lock (_lock)
         {
             players.Clear();
+            sessionTokens.Clear();
             nextPlayerId = 1;
         }
     }

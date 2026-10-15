@@ -1,0 +1,66 @@
+﻿const connection = new signalR.HubConnectionBuilder()
+    .withUrl('/gameHub')
+    .withAutomaticReconnect()
+    .build();
+
+function getSessionToken() {
+    let token = sessionStorage.getItem("survivalArenaSessionToken");
+    if (!token) {
+        token = crypto.randomUUID();
+        sessionStorage.setItem("survivalArenaSessionToken", token);
+    }
+    return token;
+}
+
+function showStatus(status, message = "") {
+    document.getElementById("shopCoins").innerText = "Coins: " + status.coins;
+    document.getElementById("shopMessage").innerText = message;
+    const items = document.getElementById("shopItems");
+    items.replaceChildren();
+
+    status.colors.forEach(color => {
+        const row = document.createElement("div");
+        row.className = "shop-item";
+
+        const label = document.createElement("span");
+        label.innerText = color.name + " - " + color.price + " coins";
+
+        const equipButton = document.createElement("button");
+        equipButton.innerText = color.equipped ? "Equipped" : "Equip";
+        equipButton.disabled = color.equipped;
+        equipButton.addEventListener("click", async () => {
+            const updated = await connection.invoke("EquipColor", color.name);
+            showStatus(updated, "Equipped " + color.name + ".");
+        });
+
+        const buyButton = document.createElement("button");
+        buyButton.innerText = "Buy (" + color.price + ")";
+        buyButton.addEventListener("click", async () => {
+            const updated = await connection.invoke("BuyColor", color.name);
+            showStatus(updated, updated.coins < status.coins
+                ? "Bought " + color.name + "."
+                : "Not enough coins to buy this color.");
+        });
+
+        row.append(label, equipButton, buyButton);
+        items.appendChild(row);
+    });
+}
+
+connection.start()
+    .then(async () => {
+        const playerId = await connection.invoke("Join", getSessionToken());
+        if (!playerId)
+            throw new Error("Could not reconnect to the lobby.");
+        const status = await connection.invoke("GetShopStatus");
+        showStatus(status);
+    })
+    .catch(error => {
+        console.error(error);
+        document.getElementById("shopMessage").innerText = "Could not connect to the lobby.";
+    });
+
+document.getElementById("backButton").innerText = "Back to lobby";
+document.getElementById("backButton").addEventListener("click", () => {
+    window.location.assign("/index.html");
+});
