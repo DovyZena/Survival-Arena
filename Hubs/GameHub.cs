@@ -86,22 +86,32 @@ public class GameHub : Hub
         return player == null ? new Shop.ShopStatus() : _shop.GetStatus(player.Id);
     }
 
-    public async Task<Shop.ShopStatus> BuyColor(string color)
+    public async Task<Shop.ShopStatus> BuySkin(string skin)
     {
         var player = GetCurrentPlayer();
         if (player != null)
-            _shop.BuyColor(player.Id, color);
+            _shop.BuySkin(player.Id, skin);
 
         await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
         return GetShopStatus();
     }
 
-    public Shop.ShopStatus EquipColor(string color)
+    public Shop.ShopStatus EquipSkin(string skin)
     {
         var player = GetCurrentPlayer();
         if (player != null)
-            _shop.EquipColor(player.Id, color);
+            _shop.EquipSkin(player.Id, skin);
         return GetShopStatus();
+    }
+
+    public async Task<bool> UndoShopAction()
+    {
+        var player = GetCurrentPlayer();
+        if (player == null || !_shop.UndoLastAction(player.Id))
+            return false;
+
+        await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
+        return true;
     }
 
     private Player? GetCurrentPlayer() => _lobby.GetPlayers()

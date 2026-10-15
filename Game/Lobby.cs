@@ -3,6 +3,7 @@ namespace MyGame;
 public class Lobby
 {
     private static readonly Lobby instance = new Lobby();
+    private static readonly string[] DefaultSkins = { "Red", "Blue", "Green", "Orange" };
     private readonly object _lock = new();
 
     private readonly Dictionary<int, Player> players = new();
@@ -10,7 +11,7 @@ public class Lobby
 
     private int nextPlayerId = 1;
 
-    public int MaxPlayers { get; } = 3;
+    public int MaxPlayers { get; } = 4;
 
     private Lobby()
     {
@@ -44,14 +45,21 @@ public class Lobby
                 return 0;
 
             int id = nextPlayerId++;
+            var defaultSkin = DefaultSkins.First(skin =>
+                players.Values.All(player => !player.User.OwnsSkin(skin)));
 
             players[id] = new Player
             {
                 Id = id,
                 ConnectionId = connectionId,
-                Name = $"Player {id}",
+                User = new User
+                {
+                    Name = $"Player {id}",
+                    Coins = 100,
+                    Skins = new List<string> { defaultSkin },
+                    EquippedSkin = defaultSkin
+                },
                 Ready = false,
-                Coins = 100
             };
             sessionTokens[id] = sessionToken;
 
@@ -125,10 +133,8 @@ public class Lobby
                 {
                     Id = p.Id,
                     ConnectionId = p.ConnectionId,
-                    Name = p.Name,
+                    User = p.User,
                     Ready = p.Ready,
-                    Color = p.Color,
-                    Coins = p.Coins
                 })
                 .ToList();
         }

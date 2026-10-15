@@ -2,7 +2,7 @@ namespace MyGame;
 
 public sealed class Shop
 {
-    private static readonly IReadOnlyDictionary<string, int> Colors =
+    private static readonly IReadOnlyDictionary<string, int> Skins =
         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["Yellow"] = 25,
@@ -16,45 +16,58 @@ public sealed class Shop
 
     public ShopStatus GetStatus(int playerId)
     {
-        var player = _lobby.GetPlayers().FirstOrDefault(p => p.Id == playerId);
-        if (player == null) return new ShopStatus();
-
-        return new ShopStatus
+        ShopStatus? status = null;
+        _lobby.ExecutePlayerCommand(playerId, player =>
         {
-            Coins = player.Coins,
-            EquippedColor = player.Color,
-            Colors = Colors.Select(item => new ShopColorStatus
+            status = new ShopStatus
             {
-                Name = item.Key,
-                Price = item.Value,
-                Equipped = string.Equals(player.Color, item.Key, StringComparison.OrdinalIgnoreCase)
-            }).ToList()
-        };
+                Coins = player.Coins,
+                EquippedSkin = player.Skin,
+                CanUndo = player.User.CanUndo,
+                Skins = Skins.Select(item => new ShopSkinStatus
+                {
+                    Name = item.Key,
+                    Price = item.Value,
+                    Purchased = player.User.OwnsSkin(item.Key),
+                    Equipped = string.Equals(player.Skin, item.Key, StringComparison.OrdinalIgnoreCase)
+                }).ToList()
+            };
+            return true;
+        });
+
+        return status ?? new ShopStatus();
     }
 
-    public bool BuyColor(int playerId, string color)
+    public bool BuySkin(int playerId, string skin)
     {
-        if (!Colors.TryGetValue(color, out var price)) return false;
-        return _lobby.ExecutePlayerCommand(playerId, player => new BuyCommand(player, color, price).Execute());
+        if (!Skins.TryGetValue(skin, out var price)) return false;
+        return _lobby.ExecutePlayerCommand(playerId, player =>
+            player.User.ExecuteCommand(new BuySkinCommand(player.User, skin, price)));
     }
 
-    public bool EquipColor(int playerId, string color)
+    public bool EquipSkin(int playerId, string skin)
     {
-        if (!Colors.ContainsKey(color)) return false;
-        return _lobby.ExecutePlayerCommand(playerId, player => new EquipCommand(player, color).Execute());
+        if (!Skins.ContainsKey(skin)) return false;
+        return _lobby.ExecutePlayerCommand(playerId, player =>
+            player.User.ExecuteCommand(new EquipSkinCommand(player.User, skin)));
     }
+
+    public bool UndoLastAction(int playerId) =>
+        _lobby.ExecutePlayerCommand(playerId, player => player.User.UndoLastCommand());
 
     public sealed class ShopStatus
     {
         public int Coins { get; set; }
-        public string EquippedColor { get; set; } = "Blue";
-        public List<ShopColorStatus> Colors { get; set; } = new();
+        public string EquippedSkin { get; set; } = "Blue";
+        public bool CanUndo { get; set; }
+        public List<ShopSkinStatus> Skins { get; set; } = new();
     }
 
-    public sealed class ShopColorStatus
+    public sealed class ShopSkinStatus
     {
         public string Name { get; set; } = "";
         public int Price { get; set; }
+        public bool Purchased { get; set; }
         public bool Equipped { get; set; }
     }
 }

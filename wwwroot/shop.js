@@ -15,30 +15,32 @@ function getSessionToken() {
 function showStatus(status, message = "") {
     document.getElementById("shopCoins").innerText = "Coins: " + status.coins;
     document.getElementById("shopMessage").innerText = message;
+    document.getElementById("undoButton").disabled = !status.canUndo;
     const items = document.getElementById("shopItems");
     items.replaceChildren();
 
-    status.colors.forEach(color => {
+    status.skins.forEach(skin => {
         const row = document.createElement("div");
         row.className = "shop-item";
 
         const label = document.createElement("span");
-        label.innerText = color.name + " - " + color.price + " coins";
+        label.innerText = skin.name + " - " + skin.price + " coins";
 
         const equipButton = document.createElement("button");
-        equipButton.innerText = color.equipped ? "Equipped" : "Equip";
-        equipButton.disabled = color.equipped;
+        equipButton.innerText = skin.equipped ? "Equipped" : "Equip";
+        equipButton.disabled = skin.equipped || !skin.purchased;
         equipButton.addEventListener("click", async () => {
-            const updated = await connection.invoke("EquipColor", color.name);
-            showStatus(updated, "Equipped " + color.name + ".");
+            const updated = await connection.invoke("EquipSkin", skin.name);
+            showStatus(updated, "Equipped " + skin.name + ".");
         });
 
         const buyButton = document.createElement("button");
-        buyButton.innerText = "Buy (" + color.price + ")";
+        buyButton.innerText = skin.purchased ? "Owned" : "Buy (" + skin.price + ")";
+        buyButton.disabled = skin.purchased;
         buyButton.addEventListener("click", async () => {
-            const updated = await connection.invoke("BuyColor", color.name);
+            const updated = await connection.invoke("BuySkin", skin.name);
             showStatus(updated, updated.coins < status.coins
-                ? "Bought " + color.name + "."
+                ? "Bought " + skin.name + "."
                 : "Not enough coins to buy this color.");
         });
 
@@ -61,6 +63,11 @@ connection.start()
     });
 
 document.getElementById("backButton").innerText = "Back to lobby";
+document.getElementById("undoButton").addEventListener("click", async () => {
+    const undone = await connection.invoke("UndoShopAction");
+    const status = await connection.invoke("GetShopStatus");
+    showStatus(status, undone ? "Last shop action undone." : "There is no shop action to undo.");
+});
 document.getElementById("backButton").addEventListener("click", () => {
     window.location.assign("/index.html");
 });
