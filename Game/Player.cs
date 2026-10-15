@@ -18,8 +18,8 @@ public class Player
     public string Color { get; set; } = "Blue";
 
     // Game statistics
-    public int Health { get; set; } = 100;
-    public int MaxHealth { get; set; } = 100;
+    public int Health { get; set; } = 3;
+    public int MaxHealth { get; set; } = 3;
     public int Coins { get; set; } = 0;
     public int Score { get; set; } = 0;
 
