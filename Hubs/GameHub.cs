@@ -4,92 +4,59 @@ using Microsoft.AspNetCore.SignalR;
 
 public class GameHub : Hub
 {
-    private readonly GameState _gameState;
-    private readonly Lobby _lobby;
-    private readonly GameManager _gameManager;
+	private readonly GameState _gameState;
+	private readonly Lobby _lobby;
 
-    public GameHub(GameState gameState)
-    {
-        _gameState = gameState;
+	public GameHub(GameState gameState)
+	{
+		_gameState = gameState;
+		_lobby = Lobby.GetInstance();
+	}
 
-        _lobby = Lobby.GetInstance();
+	public Task<int> Join()
+	{
+		return _lobby.AddPlayerAsync(Context.ConnectionId);
+	}
 
-        _gameManager = GameManager.GetInstance(_lobby, _gameState);
-    }
+	public async Task SetName(string name)
+	{
+		var player = _lobby
+			.GetPlayers()
+			.FirstOrDefault(p =>
+				p.ConnectionId == Context.ConnectionId);
 
-    public async Task<int> Join()
-    {
-        int playerId =
-            _lobby.AddPlayer(Context.ConnectionId);
+		if (player == null)
+			return;
 
-        if (playerId == 0)
-        {
-            await Clients.Caller.SendAsync("LobbyFull");
+		await _lobby.SetPlayerNameAsync(player.Id, name);
+	}
 
-            return 0;
-        }
+	public async Task SetReady(bool ready)
+	{
+		var player = _lobby
+			.GetPlayers()
+			.FirstOrDefault(p =>
+				p.ConnectionId == Context.ConnectionId);
 
-        await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
+		if (player == null)
+			return;
 
-        return playerId;
-    }
+		await _lobby.SetReadyAsync(player.Id, ready);
+	}
 
-    public async Task SetName(string name)
-    {
-        var player = _lobby
-            .GetPlayers()
-            .FirstOrDefault(p =>
-                p.ConnectionId == Context.ConnectionId);
+	public Task SendInput(float vx, float vy)
+	{
+		_gameState.SetInput(Context.ConnectionId, vx, vy);
 
-        if (player == null)
-            return;
+		return Task.CompletedTask;
+	}
 
-        _lobby.SetPlayerName(player.Id, name);
+	public override async Task OnDisconnectedAsync(Exception? exception)
+	{
+		await _lobby.RemovePlayerAsync(Context.ConnectionId);
 
-        await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
-    }
+		_gameState.RemovePlayer(Context.ConnectionId);
 
-    public async Task SetReady(bool ready)
-    {
-        var player = _lobby
-            .GetPlayers()
-            .FirstOrDefault(p =>
-                p.ConnectionId == Context.ConnectionId);
-
-        if (player == null)
-            return;
-
-        _lobby.SetReady(player.Id, ready);
-
-        await Clients.All.SendAsync( "LobbyPlayers", _lobby.GetPlayers());
-
-        if (_lobby.IsReady())
-        {
-            bool started =
-                _gameManager.StartGame();
-
-            if (started)
-            {
-                await Clients.All.SendAsync("GameStarted");
-            }
-        }
-    }
-
-    public Task SendInput(float vx, float vy)
-    {
-        _gameState.SetInput(Context.ConnectionId, vx, vy);
-
-        return Task.CompletedTask;
-    }
-
-    public override async Task OnDisconnectedAsync(Exception? exception)
-    {
-        _lobby.RemovePlayer(Context.ConnectionId);
-
-        _gameState.RemovePlayer(Context.ConnectionId);
-
-        await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
-
-        await base.OnDisconnectedAsync(exception);
-    }
+		await base.OnDisconnectedAsync(exception);
+	}
 }

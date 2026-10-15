@@ -1,6 +1,8 @@
 using MyGame.Hubs;
 using MyGame;
+using MyGame.Events;
 using MyGame.Rendering;
+using Microsoft.AspNetCore.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +12,15 @@ builder.Services.AddHostedService<GameTicker>();
 builder.Services.AddSingleton<IFrameRenderer, SystemDrawingRenderer>();
 
 var app = builder.Build();
+
+var lobby = Lobby.GetInstance();
+var gameState = app.Services.GetRequiredService<GameState>();
+var hub = app.Services.GetRequiredService<IHubContext<GameHub>>();
+var manager = GameManager.GetInstance(lobby, gameState);
+
+lobby.Attach(new LobbyBroadcaster(hub));
+lobby.Attach(new GameStarter(lobby, manager, hub));
+lobby.Attach(new LobbyLogger());
 
 app.UseDefaultFiles();
 app.UseStaticFiles();

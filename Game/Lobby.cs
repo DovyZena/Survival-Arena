@@ -1,128 +1,178 @@
+using MyGame.Events;
+
 namespace MyGame;
 
 public class Lobby
 {
-    private static readonly Lobby instance = new Lobby();
-    private readonly object _lock = new();
+	private static readonly Lobby instance = new Lobby();
+	private readonly object _lock = new();
 
-    private readonly Dictionary<int, Player> players = new();
+	private readonly Dictionary<int, Player> players = new();
+	private readonly List<ILobbyObserver> observers = new();
 
-    private int nextPlayerId = 1;
+	private int nextPlayerId = 1;
 
-    public int MaxPlayers { get; } = 3;
+	public int MaxPlayers { get; } = 3;
 
-    private Lobby()
-    {
-    }
+	private Lobby()
+	{
+	}
 
-    public static Lobby GetInstance()
-    {
-        return instance;
-    }
+	public static Lobby GetInstance()
+	{
+		return instance;
+	}
 
-    public int AddPlayer(string connectionId)
-    {
-        lock (_lock)
-        {
-            var existing = players.Values
-                .FirstOrDefault(p => p.ConnectionId == connectionId);
+	public void Attach(ILobbyObserver observer)
+	{
+		lock (_lock)
+		{
+			if (!observers.Contains(observer))
+				observers.Add(observer);
+		}
+	}
 
-            if (existing != null)
-                return existing.Id;
+	public void Detach(ILobbyObserver observer)
+	{
+		lock (_lock)
+		{
+			observers.Remove(observer);
+		}
+	}
 
-            if (players.Count >= MaxPlayers)
-                return 0;
+	private async Task NotifyAsync(LobbyChange change)
+	{
+		ILobbyObserver[] current;
+		List<Player> snapshot;
 
-            int id = nextPlayerId++;
+		lock (_lock)
+		{
+			current = observers.ToArray();
+			snapshot = CopyPlayers();
+		}
 
-            players[id] = new Player
-            {
-                Id = id,
-                ConnectionId = connectionId,
-                Name = $"Player {id}",
-                Ready = false
-            };
+		foreach (var observer in current)
+			await observer.OnLobbyChangedAsync(change, snapshot);
+	}
 
-            return id;
-        }
-    }
+	public async Task<int> AddPlayerAsync(string connectionId)
+	{
+		int id;
 
-    public void SetPlayerName(int playerId, string name)
-    {
-        lock (_lock)
-        {
-            if (players.TryGetValue(playerId, out var player))
-            {
-                player.Name = name;
-            }
-        }
-    }
+		lock (_lock)
+		{
+			var existing = players.Values
+				.FirstOrDefault(p => p.ConnectionId == connectionId);
 
-    public void SetReady(int playerId, bool ready)
-    {
-        lock (_lock)
-        {
-            if (players.TryGetValue(playerId, out var player))
-            {
-                player.Ready = ready;
-            }
-        }
-    }
+			if (existing != null)
+				return existing.Id;
 
-    public void RemovePlayer(string connectionId)
-    {
-        lock (_lock)
-        {
-            var player = players.Values
-                .FirstOrDefault(p => p.ConnectionId == connectionId);
+			if (players.Count >= MaxPlayers)
+				return 0;
 
-            if (player != null)
-            {
-                players.Remove(player.Id);
-            }
-        }
-    }
+			id = nextPlayerId++;
 
-    public bool IsFull()
-    {
-        lock (_lock)
-        {
-            return players.Count >= MaxPlayers;
-        }
-    }
+			players[id] = new Player
+			{
+				Id = id,
+				ConnectionId = connectionId,
+				Name = $"Player {id}",
+				Ready = false
+			};
+		}
 
-    public bool IsReady()
-    {
-        lock (_lock)
-        {
-            return players.Count > 0 &&
-                   players.Values.All(p => p.Ready);
-        }
-    }
+		await NotifyAsync(LobbyChange.PlayerJoined);
 
-    public List<Player> GetPlayers()
-    {
-        lock (_lock)
-        {
-            return players.Values
-                .Select(p => new Player
-                {
-                    Id = p.Id,
-                    ConnectionId = p.ConnectionId,
-                    Name = p.Name,
-                    Ready = p.Ready,
-                    Color = p.Color
-                })
-                .ToList();
-        }
-    }
+		return id;
+	}
 
-    public void Clear()
-    {
-        lock (_lock)
-        {
-            players.Clear();
-            nextPlayerId = 1;
-        }
-    }
+	public async Task SetPlayerNameAsync(int playerId, string name)
+	{
+		lock (_lock)
+		{
+			if (!players.TryGetValue(playerId, out var player))
+				return;
+
+			player.Name = name;
+		}
+
+		await NotifyAsync(LobbyChange.PlayerRenamed);
+	}
+
+	public async Task SetReadyAsync(int playerId, bool ready)
+	{
+		lock (_lock)
+		{
+			if (!players.TryGetValue(playerId, out var player))
+				return;
+
+			player.Ready = ready;
+		}
+
+		await NotifyAsync(LobbyChange.ReadyChanged);
+	}
+
+	public async Task RemovePlayerAsync(string connectionId)
+	{
+		lock (_lock)
+		{
+			var player = players.Values
+				.FirstOrDefault(p => p.ConnectionId == connectionId);
+
+			if (player == null)
+				return;
+
+			players.Remove(player.Id);
+		}
+
+		await NotifyAsync(LobbyChange.PlayerLeft);
+	}
+
+	public bool IsFull()
+	{
+		lock (_lock)
+		{
+			return players.Count >= MaxPlayers;
+		}
+	}
+
+	public bool IsReady()
+	{
+		lock (_lock)
+		{
+			return players.Count > 0 &&
+				   players.Values.All(p => p.Ready);
+		}
+	}
+
+	public List<Player> GetPlayers()
+	{
+		lock (_lock)
+		{
+			return CopyPlayers();
+		}
+	}
+
+	private List<Player> CopyPlayers()
+	{
+		return players.Values
+			.Select(p => new Player
+			{
+				Id = p.Id,
+				ConnectionId = p.ConnectionId,
+				Name = p.Name,
+				Ready = p.Ready,
+				Color = p.Color
+			})
+			.ToList();
+	}
+
+	public void Clear()
+	{
+		lock (_lock)
+		{
+			players.Clear();
+			nextPlayerId = 1;
+		}
+	}
 }
