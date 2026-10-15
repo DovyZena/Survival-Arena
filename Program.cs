@@ -24,7 +24,7 @@ app.MapGet("/frame", (GameState state) =>
 	g.Clear(Color.White);
 	foreach (var p in snap.Players)
 	{
-		using var brush = new SolidBrush(Color.FromName(p.Color));
+		using var brush = new SolidBrush(Color.FromName(p.Skin));
 		g.FillRectangle(brush, p.X, p.Y, 50, 50);
 	}
 	using var ms = new MemoryStream();

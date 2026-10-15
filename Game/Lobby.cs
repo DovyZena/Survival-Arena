@@ -3,13 +3,15 @@ namespace MyGame;
 public class Lobby
 {
     private static readonly Lobby instance = new Lobby();
+    private static readonly string[] DefaultSkins = { "Red", "Blue", "Green", "Orange" };
     private readonly object _lock = new();
 
     private readonly Dictionary<int, Player> players = new();
+    private readonly Dictionary<int, string> sessionTokens = new();
 
     private int nextPlayerId = 1;
 
-    public int MaxPlayers { get; } = 3;
+    public int MaxPlayers { get; } = 4;
 
     private Lobby()
     {
@@ -20,7 +22,7 @@ public class Lobby
         return instance;
     }
 
-    public int AddPlayer(string connectionId)
+    public int AddPlayer(string connectionId, string sessionToken)
     {
         lock (_lock)
         {
@@ -30,18 +32,36 @@ public class Lobby
             if (existing != null)
                 return existing.Id;
 
+            var returningPlayer = sessionTokens
+                .FirstOrDefault(entry => entry.Value == sessionToken);
+            if (returningPlayer.Value != null && players.TryGetValue(returningPlayer.Key, out var returning))
+            {
+                returning.ConnectionId = connectionId;
+                returning.Ready = false;
+                return returning.Id;
+            }
+
             if (players.Count >= MaxPlayers)
                 return 0;
 
             int id = nextPlayerId++;
+            var defaultSkin = DefaultSkins.First(skin =>
+                players.Values.All(player => !player.User.OwnsSkin(skin)));
 
             players[id] = new Player
             {
                 Id = id,
                 ConnectionId = connectionId,
-                Name = $"Player {id}",
-                Ready = false
+                User = new User
+                {
+                    Name = $"Player {id}",
+                    Coins = 100,
+                    Skins = new List<string> { defaultSkin },
+                    EquippedSkin = defaultSkin
+                },
+                Ready = false,
             };
+            sessionTokens[id] = sessionToken;
 
             return id;
         }
@@ -69,7 +89,7 @@ public class Lobby
         }
     }
 
-    public void RemovePlayer(string connectionId)
+    public bool RemovePlayer(string connectionId)
     {
         lock (_lock)
         {
@@ -79,7 +99,11 @@ public class Lobby
             if (player != null)
             {
                 players.Remove(player.Id);
+                sessionTokens.Remove(player.Id);
+                return true;
             }
+
+            return false;
         }
     }
 
@@ -109,11 +133,20 @@ public class Lobby
                 {
                     Id = p.Id,
                     ConnectionId = p.ConnectionId,
-                    Name = p.Name,
+                    User = p.User,
                     Ready = p.Ready,
-                    Color = p.Color
                 })
                 .ToList();
+        }
+    }
+
+    public bool ExecutePlayerCommand(int playerId, Func<Player, bool> execute)
+    {
+        lock (_lock)
+        {
+            if (!players.TryGetValue(playerId, out var player))
+                return false;
+            return execute(player);
         }
     }
 
@@ -122,6 +155,7 @@ public class Lobby
         lock (_lock)
         {
             players.Clear();
+            sessionTokens.Clear();
             nextPlayerId = 1;
         }
     }
