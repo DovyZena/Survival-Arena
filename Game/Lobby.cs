@@ -5,14 +5,16 @@ namespace MyGame;
 public class Lobby
 {
 	private static readonly Lobby instance = new Lobby();
+	private static readonly string[] DefaultSkins = { "Red", "Blue", "Green", "Orange" };
 	private readonly object _lock = new();
 
 	private readonly Dictionary<int, Player> players = new();
+	private readonly Dictionary<int, string> sessionTokens = new();
 	private readonly List<ILobbyObserver> observers = new();
 
 	private int nextPlayerId = 1;
 
-	public int MaxPlayers { get; } = 3;
+	public int MaxPlayers { get; } = 4;
 
 	private Lobby()
 	{
@@ -55,7 +57,7 @@ public class Lobby
 			await observer.OnLobbyChangedAsync(change, snapshot);
 	}
 
-	public async Task<int> AddPlayerAsync(string connectionId)
+	public async Task<int> AddPlayerAsync(string connectionId, string sessionToken)
 	{
 		int id;
 
@@ -67,18 +69,38 @@ public class Lobby
 			if (existing != null)
 				return existing.Id;
 
-			if (players.Count >= MaxPlayers)
-				return 0;
-
-			id = nextPlayerId++;
-
-			players[id] = new Player
+			var returningPlayer = sessionTokens
+				.FirstOrDefault(entry => entry.Value == sessionToken);
+			if (returningPlayer.Value != null && players.TryGetValue(returningPlayer.Key, out var returning))
 			{
-				Id = id,
-				ConnectionId = connectionId,
-				Name = $"Player {id}",
-				Ready = false
-			};
+				returning.ConnectionId = connectionId;
+				returning.Ready = false;
+				id = returning.Id;
+			}
+			else
+			{
+				if (players.Count >= MaxPlayers)
+					return 0;
+
+				id = nextPlayerId++;
+				var defaultSkin = DefaultSkins.First(skin =>
+					players.Values.All(player => !player.User.OwnsSkin(skin)));
+
+				players[id] = new Player
+				{
+					Id = id,
+					ConnectionId = connectionId,
+					User = new User
+					{
+						Name = $"Player {id}",
+						Coins = 100,
+						Skins = new List<string> { defaultSkin },
+						EquippedSkin = defaultSkin
+					},
+					Ready = false,
+				};
+				sessionTokens[id] = sessionToken;
+			}
 		}
 
 		await NotifyAsync(LobbyChange.PlayerJoined);
@@ -112,7 +134,7 @@ public class Lobby
 		await NotifyAsync(LobbyChange.ReadyChanged);
 	}
 
-	public async Task RemovePlayerAsync(string connectionId)
+	public async Task<bool> RemovePlayerAsync(string connectionId)
 	{
 		lock (_lock)
 		{
@@ -120,12 +142,15 @@ public class Lobby
 				.FirstOrDefault(p => p.ConnectionId == connectionId);
 
 			if (player == null)
-				return;
+				return false;
 
 			players.Remove(player.Id);
+			sessionTokens.Remove(player.Id);
 		}
 
 		await NotifyAsync(LobbyChange.PlayerLeft);
+
+		return true;
 	}
 
 	public bool IsFull()
@@ -160,11 +185,20 @@ public class Lobby
 			{
 				Id = p.Id,
 				ConnectionId = p.ConnectionId,
-				Name = p.Name,
+				User = p.User,
 				Ready = p.Ready,
-				Color = p.Color
 			})
 			.ToList();
+	}
+
+	public bool ExecutePlayerCommand(int playerId, Func<Player, bool> execute)
+	{
+		lock (_lock)
+		{
+			if (!players.TryGetValue(playerId, out var player))
+				return false;
+			return execute(player);
+		}
 	}
 
 	public void Clear()
@@ -172,6 +206,7 @@ public class Lobby
 		lock (_lock)
 		{
 			players.Clear();
+			sessionTokens.Clear();
 			nextPlayerId = 1;
 		}
 	}

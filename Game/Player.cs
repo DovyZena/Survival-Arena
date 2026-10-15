@@ -4,10 +4,16 @@ namespace MyGame;
 
 public class Player
 {
+    public User User { get; set; } = new();
+
     // Player / Lobby information
     public int Id { get; set; }
     public string ConnectionId { get; set; } = "";
-    public string Name { get; set; } = "";
+    public string Name
+    {
+        get => User.Name;
+        set => User.Name = value;
+    }
     public bool Ready { get; set; }
 
     // Position and movement
@@ -17,12 +23,20 @@ public class Player
     public float VY { get; set; }
 
     // Appearance
-    public string Color { get; set; } = "Blue";
+    public string Skin
+    {
+        get => User.EquippedSkin;
+        set => User.EquippedSkin = value;
+    }
 
     // Game statistics
-    public int Health { get; set; } = 100;
-    public int MaxHealth { get; set; } = 100;
-    public int Coins { get; set; } = 0;
+    public int Health { get; set; } = 3;
+    public int MaxHealth { get; set; } = 3;
+    public int Coins
+    {
+        get => User.Coins;
+        set => User.Coins = value;
+    }
     public int Score { get; set; } = 0;
 
     // Movement
@@ -62,18 +76,11 @@ public class Player
             Health = MaxHealth;
     }
 
-    public void EarnCoins(int amount)
-    {
-        Coins += amount;
-    }
+    public void EarnCoins(int amount) => User.EarnCoins(amount);
 
     public bool SpendCoins(int amount)
     {
-        if (Coins < amount)
-            return false;
-
-        Coins -= amount;
-        return true;
+        return User.SpendCoins(amount);
     }
 
     public void AddScore(int amount)

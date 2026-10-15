@@ -6,24 +6,26 @@ public class GameHub : Hub
 {
 	private readonly GameState _gameState;
 	private readonly Lobby _lobby;
+	private readonly Shop _shop;
 
 	public GameHub(GameState gameState)
 	{
 		_gameState = gameState;
 		_lobby = Lobby.GetInstance();
+		_shop = new Shop(_lobby);
 	}
 
-	public Task<int> Join()
+	public async Task<int> Join(string sessionToken)
 	{
-		return _lobby.AddPlayerAsync(Context.ConnectionId);
+		if (string.IsNullOrWhiteSpace(sessionToken) || sessionToken.Length > 100)
+			return 0;
+
+		return await _lobby.AddPlayerAsync(Context.ConnectionId, sessionToken);
 	}
 
 	public async Task SetName(string name)
 	{
-		var player = _lobby
-			.GetPlayers()
-			.FirstOrDefault(p =>
-				p.ConnectionId == Context.ConnectionId);
+		var player = GetCurrentPlayer();
 
 		if (player == null)
 			return;
@@ -33,16 +35,50 @@ public class GameHub : Hub
 
 	public async Task SetReady(bool ready)
 	{
-		var player = _lobby
-			.GetPlayers()
-			.FirstOrDefault(p =>
-				p.ConnectionId == Context.ConnectionId);
+		var player = GetCurrentPlayer();
 
 		if (player == null)
 			return;
 
 		await _lobby.SetReadyAsync(player.Id, ready);
 	}
+
+	public Shop.ShopStatus GetShopStatus()
+	{
+		var player = GetCurrentPlayer();
+		return player == null ? new Shop.ShopStatus() : _shop.GetStatus(player.Id);
+	}
+
+	public async Task<Shop.ShopStatus> BuySkin(string skin)
+	{
+		var player = GetCurrentPlayer();
+		if (player != null)
+			_shop.BuySkin(player.Id, skin);
+
+		await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
+		return GetShopStatus();
+	}
+
+	public Shop.ShopStatus EquipSkin(string skin)
+	{
+		var player = GetCurrentPlayer();
+		if (player != null)
+			_shop.EquipSkin(player.Id, skin);
+		return GetShopStatus();
+	}
+
+	public async Task<bool> UndoShopAction()
+	{
+		var player = GetCurrentPlayer();
+		if (player == null || !_shop.UndoLastAction(player.Id))
+			return false;
+
+		await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
+		return true;
+	}
+
+	private Player? GetCurrentPlayer() => _lobby.GetPlayers()
+		.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
 
 	public Task SendInput(float vx, float vy)
 	{
@@ -53,9 +89,11 @@ public class GameHub : Hub
 
 	public override async Task OnDisconnectedAsync(Exception? exception)
 	{
-		await _lobby.RemovePlayerAsync(Context.ConnectionId);
+		var disconnectedConnectionId = Context.ConnectionId;
+		await Task.Delay(TimeSpan.FromSeconds(30));
 
-		_gameState.RemovePlayer(Context.ConnectionId);
+		await _lobby.RemovePlayerAsync(disconnectedConnectionId);
+		_gameState.RemovePlayer(disconnectedConnectionId);
 
 		await base.OnDisconnectedAsync(exception);
 	}

@@ -27,7 +27,7 @@ public class GameState
                 {
                     Id = lobbyPlayer.Id,
                     ConnectionId = lobbyPlayer.ConnectionId,
-                    Name = lobbyPlayer.Name,
+                    User = lobbyPlayer.User,
                     Ready = lobbyPlayer.Ready,
 
                     // Starting positions
@@ -37,11 +37,8 @@ public class GameState
                     VX = 0,
                     VY = 0,
 
-                    Color = GetPlayerColor(lobbyPlayer.Id),
-
                     Health = 100,
                     MaxHealth = 100,
-                    Coins = 0,
                     Score = 0,
                     Speed = 200f
                 };
@@ -59,6 +56,7 @@ public class GameState
             1 => 100,
             2 => 700,
             3 => 500,
+            4 => 300,
             _ => 100
         };
     }
@@ -66,17 +64,6 @@ public class GameState
     private float GetStartY(int id)
     {
         return 300;
-    }
-
-    private string GetPlayerColor(int id)
-    {
-        return id switch
-        {
-            1 => "Blue",
-            2 => "Red",
-            3 => "Green",
-            _ => "White"
-        };
     }
 
     public void RemovePlayer(string connectionId)
@@ -120,7 +107,7 @@ public class GameState
                         Y = p.Y,
                         Health = p.Health,
                         Score = p.Score,
-                        Color = p.Color,
+                        Skin = p.Skin,
                         Ability = p.ActiveAbility?.Name
                     })
                     .ToList(),
@@ -175,7 +162,7 @@ public class GameState
         public float Y;
         public int Health;
         public int Score;
-        public string Color = "Blue";
+        public string Skin = "Blue";
         public string? Ability;
     }
 }

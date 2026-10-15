@@ -21,7 +21,7 @@ public class SystemDrawingRenderer : IFrameRenderer
 
 		foreach (var p in snap.Players)
 		{
-			using var brush = new SolidBrush(Color.FromName(p.Color));
+			using var brush = new SolidBrush(Color.FromName(p.Skin));
 			g.FillRectangle(brush, p.X, p.Y, 50, 50);
 			if (p.Ability != null)
 			{
