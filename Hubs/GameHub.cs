@@ -43,6 +43,20 @@ public class GameHub : Hub
 		await _lobby.SetReadyAsync(player.Id, ready);
 	}
 
+	public string GetMapChoice() => _lobby.SelectedMap.ToString();
+
+	public async Task<bool> SetMapChoice(string mapChoice)
+	{
+		if (GetCurrentPlayer() == null ||
+			!Enum.TryParse<MapType>(mapChoice, ignoreCase: true, out var selectedMap) ||
+			!Enum.IsDefined(selectedMap))
+			return false;
+
+		_lobby.SetMapChoice(selectedMap);
+		await Clients.All.SendAsync("MapChoiceChanged", selectedMap.ToString());
+		return true;
+	}
+
 	public Shop.ShopStatus GetShopStatus()
 	{
 		var player = GetCurrentPlayer();

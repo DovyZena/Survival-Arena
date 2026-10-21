@@ -23,7 +23,14 @@ lobby.Attach(new GameStarter(lobby, manager, hub));
 lobby.Attach(new LobbyLogger());
 
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+	OnPrepareResponse = context =>
+	{
+		if (context.File.Name is "index.html" or "game.js")
+			context.Context.Response.Headers["Cache-Control"] = "no-cache";
+	}
+});
 
 app.MapHub<GameHub>("/gameHub");
 

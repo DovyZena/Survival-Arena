@@ -1,0 +1,61 @@
+namespace MyGame;
+
+public class SpaceMapBuilder : IMapBuilder
+{
+    private const int RoundWallCount = 7;
+    private const int MinDiameter = 55;
+    private const int MaxDiameter = 90;
+    private const int WallSpacing = 30;
+    private Map? map;
+
+    public void BuildMap(int width, int height)
+    {
+        map = new Map(width, height);
+    }
+
+    public void BuildWalls()
+    {
+        var map = GetMap();
+        var width = map.Width;
+        var height = map.Height;
+        var maxDiameter = Math.Min(MaxDiameter, Math.Min(width, height));
+        if (maxDiameter < MinDiameter)
+            return;
+
+        var random = new Random();
+        var attempts = 0;
+
+        while (map.Walls.Count < RoundWallCount && attempts++ < RoundWallCount * 200)
+        {
+            var diameter = random.Next(MinDiameter, maxDiameter + 1);
+            var x = random.Next(0, width - diameter + 1);
+            var y = random.Next(0, height - diameter + 1);
+            var wall = new Wall(x, y, diameter, diameter, isRound: true);
+
+            if (map.Walls.Any(existing => OverlapsWithSpacing(existing, wall)) ||
+                OverlapsStartingPosition(wall))
+                continue;
+
+            map.AddWall(wall);
+        }
+    }
+
+    private static bool OverlapsWithSpacing(Wall first, Wall second)
+    {
+        return first.X < second.X + second.Width + WallSpacing &&
+               second.X < first.X + first.Width + WallSpacing &&
+               first.Y < second.Y + second.Height + WallSpacing &&
+               second.Y < first.Y + first.Height + WallSpacing;
+    }
+
+    private static bool OverlapsStartingPosition(Wall wall)
+    {
+        float[] startingXPositions = [100, 700, 500, 300];
+
+        return startingXPositions.Any(x =>
+            x < wall.X + wall.Width && wall.X < x + 50 &&
+            300 < wall.Y + wall.Height && wall.Y < 350);
+    }
+
+    public Map GetMap() => map ?? throw new InvalidOperationException("BuildMap must be called before accessing the map.");
+}

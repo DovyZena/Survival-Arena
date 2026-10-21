@@ -12,6 +12,17 @@ public class SystemDrawingRenderer : IFrameRenderer
 		g.Clear(Color.White);
 		using var font = new Font("Arial", 10, FontStyle.Bold);
 
+		using (var wallBrush = new SolidBrush(Color.DimGray))
+		{
+			foreach (var wall in snap.Walls)
+			{
+				if (wall.IsRound)
+					g.FillEllipse(wallBrush, wall.X, wall.Y, wall.Width, wall.Height);
+				else
+					g.FillRectangle(wallBrush, wall.X, wall.Y, wall.Width, wall.Height);
+			}
+		}
+
 		foreach (var a in snap.Abilities)
 		{
 			using var abilityBrush = new SolidBrush(AbilityColor(a.Name));

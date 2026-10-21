@@ -12,14 +12,19 @@ public class GameState
 
     public Map? Map { get; private set; }
 
-    public void InitializeFromLobby(List<Player> lobbyPlayers)
+    public void InitializeFromLobby(List<Player> lobbyPlayers, MapType mapType)
     {
         lock (_lock)
         {
             Players.Clear();
             ConnToPlayer.Clear();
 
-            Map = new Map(Width, Height);
+            IMapBuilder mapBuilder = mapType switch
+            {
+                MapType.Space => new SpaceMapBuilder(),
+                _ => new DefaultMapBuilder()
+            };
+            Map = new MapDirector().Construct(mapBuilder, Width, Height);
 
             foreach (var lobbyPlayer in lobbyPlayers)
             {
@@ -118,6 +123,16 @@ public class GameState
                         X = a.X,
                         Y = a.Y
                     })
+                    .ToList(),
+                Walls = (Map?.Walls ?? [])
+                    .Select(w => new WallSnapshot
+                    {
+                        X = w.X,
+                        Y = w.Y,
+                        Width = w.Width,
+                        Height = w.Height,
+                        IsRound = w.IsRound
+                    })
                     .ToList()
             };
         }
@@ -129,15 +144,75 @@ public class GameState
         {
             foreach (var player in Players.Values)
             {
-                player.X += player.VX * seconds;
-                player.Y += player.VY * seconds;
-
-                player.X = Math.Clamp(player.X, 0, Width - 50);
-
-                player.Y = Math.Clamp(player.Y, 0, Height - 50);
+                MovePlayer(player, seconds);
             }
 
             Map?.Update(seconds, Players.Values);
+        }
+    }
+
+    private void MovePlayer(Player player, float seconds)
+    {
+        var deltaX = player.VX * seconds;
+        var deltaY = player.VY * seconds;
+
+        if (player.CanPassWalls || Map == null)
+        {
+            player.X = Math.Clamp(player.X + deltaX, 0, Width - 50);
+            player.Y = Math.Clamp(player.Y + deltaY, 0, Height - 50);
+            return;
+        }
+
+        MoveAxis(player, deltaX, horizontal: true);
+        MoveAxis(player, deltaY, horizontal: false);
+    }
+
+    private void MoveAxis(Player player, float distance, bool horizontal)
+    {
+        var remaining = distance;
+
+        while (Math.Abs(remaining) > 0.001f)
+        {
+            var step = Math.Clamp(remaining, -10f, 10f);
+            var nextX = horizontal
+                ? Math.Clamp(player.X + step, 0, Width - 50)
+                : player.X;
+            var nextY = horizontal
+                ? player.Y
+                : Math.Clamp(player.Y + step, 0, Height - 50);
+
+            if (Map!.IntersectsWall(nextX, nextY, 50, 50))
+            {
+                var safeFraction = 0f;
+                var blockedFraction = 1f;
+
+                for (var i = 0; i < 20; i++)
+                {
+                    var fraction = (safeFraction + blockedFraction) / 2f;
+                    var testX = horizontal
+                        ? Math.Clamp(player.X + step * fraction, 0, Width - 50)
+                        : player.X;
+                    var testY = horizontal
+                        ? player.Y
+                        : Math.Clamp(player.Y + step * fraction, 0, Height - 50);
+
+                    if (Map.IntersectsWall(testX, testY, 50, 50))
+                        blockedFraction = fraction;
+                    else
+                        safeFraction = fraction;
+                }
+
+                if (horizontal)
+                    player.X = Math.Clamp(player.X + step * safeFraction, 0, Width - 50);
+                else
+                    player.Y = Math.Clamp(player.Y + step * safeFraction, 0, Height - 50);
+
+                break;
+            }
+
+            player.X = nextX;
+            player.Y = nextY;
+            remaining -= step;
         }
     }
 
@@ -145,6 +220,7 @@ public class GameState
     {
         public List<PlayerSnapshot> Players { get; set; } = new();
         public List<AbilitySnapshot> Abilities { get; set; } = new();
+        public List<WallSnapshot> Walls { get; set; } = new();
     }
 
     public class AbilitySnapshot
@@ -152,6 +228,15 @@ public class GameState
         public string Name = "";
         public float X;
         public float Y;
+    }
+
+    public class WallSnapshot
+    {
+        public float X;
+        public float Y;
+        public float Width;
+        public float Height;
+        public bool IsRound;
     }
 
     public class PlayerSnapshot

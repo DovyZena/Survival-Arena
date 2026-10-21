@@ -28,6 +28,18 @@ button {
     margin: 20px 0;
 }
 
+#mapPicker {
+    margin: 20px 0;
+    padding: 12px;
+    border: 1px solid #ccc;
+}
+
+#mapChoice {
+    margin-left: 8px;
+    padding: 8px;
+    font-size: 16px;
+}
+
 .player {
     padding: 8px;
     margin: 5px;
