@@ -9,7 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<GameState>();
 builder.Services.AddHostedService<GameTicker>();
-builder.Services.AddSingleton<IFrameRenderer, SystemDrawingRenderer>();
+// Swap to SystemDrawingRenderer to get server-drawn PNG frames instead
+builder.Services.AddSingleton<IFrameRenderer, JsonFrameRenderer>();
 
 var app = builder.Build();
 
@@ -33,12 +34,5 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.MapHub<GameHub>("/gameHub");
-
-app.MapGet("/frame", (GameState state, IFrameRenderer renderer) =>
-{
-	var snap = state.GetSnapshot();
-	var png = renderer.RenderFrame(snap, state.Width, state.Height);
-	return Results.File(png, "image/png");
-});
 
 app.Run();

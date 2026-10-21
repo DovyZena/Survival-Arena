@@ -7,8 +7,8 @@ public class GameState
     public Dictionary<int, Player> Players { get; } = new();
     public Dictionary<string, int> ConnToPlayer { get; } = new();
 
-    public int Width { get; } = 800;
-    public int Height { get; } = 600;
+    public int Width { get; } = 2400;
+    public int Height { get; } = 1800;
 
     public Map? Map { get; private set; }
 
@@ -58,17 +58,17 @@ public class GameState
     {
         return id switch
         {
-            1 => 100,
-            2 => 700,
-            3 => 500,
-            4 => 300,
-            _ => 100
+            1 => 300,
+            2 => 2100,
+            3 => 1200,
+            4 => 1650,
+            _ => 300
         };
     }
 
     private float GetStartY(int id)
     {
-        return 300;
+        return 900;
     }
 
     public void RemovePlayer(string connectionId)
