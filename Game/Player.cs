@@ -1,3 +1,5 @@
+using MyGame.Abilities;
+
 namespace MyGame;
 
 public class Player
@@ -40,6 +42,11 @@ public class Player
     // Movement
     public float Speed { get; set; } = 200f;
 
+    // Abilities
+    public Ability? ActiveAbility { get; set; }
+    public int ShieldHits { get; set; }
+    public bool CanPassWalls { get; set; }
+
     // Player operations
     public void Move(float vx, float vy)
     {
@@ -49,6 +56,12 @@ public class Player
 
     public void TakeDamage(int amount)
     {
+        if (ShieldHits > 0)
+        {
+            ShieldHits--;
+            return;
+        }
+
         Health -= amount;
 
         if (Health < 0)

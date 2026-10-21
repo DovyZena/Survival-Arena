@@ -10,12 +10,16 @@ public class GameState
     public int Width { get; } = 800;
     public int Height { get; } = 600;
 
+    public Map? Map { get; private set; }
+
     public void InitializeFromLobby(List<Player> lobbyPlayers)
     {
         lock (_lock)
         {
             Players.Clear();
             ConnToPlayer.Clear();
+
+            Map = new Map(Width, Height);
 
             foreach (var lobbyPlayer in lobbyPlayers)
             {
@@ -103,7 +107,16 @@ public class GameState
                         Y = p.Y,
                         Health = p.Health,
                         Score = p.Score,
-                        Skin = p.Skin
+                        Skin = p.Skin,
+                        Ability = p.ActiveAbility?.Name
+                    })
+                    .ToList(),
+                Abilities = (Map?.Abilities ?? [])
+                    .Select(a => new AbilitySnapshot
+                    {
+                        Name = a.Name,
+                        X = a.X,
+                        Y = a.Y
                     })
                     .ToList()
             };
@@ -123,12 +136,22 @@ public class GameState
 
                 player.Y = Math.Clamp(player.Y, 0, Height - 50);
             }
+
+            Map?.Update(seconds, Players.Values);
         }
     }
 
     public class Snapshot
     {
         public List<PlayerSnapshot> Players { get; set; } = new();
+        public List<AbilitySnapshot> Abilities { get; set; } = new();
+    }
+
+    public class AbilitySnapshot
+    {
+        public string Name = "";
+        public float X;
+        public float Y;
     }
 
     public class PlayerSnapshot
@@ -140,5 +163,6 @@ public class GameState
         public int Health;
         public int Score;
         public string Skin = "Blue";
+        public string? Ability;
     }
 }

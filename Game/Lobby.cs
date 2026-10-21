@@ -1,162 +1,213 @@
+using MyGame.Events;
+
 namespace MyGame;
 
 public class Lobby
 {
-    private static readonly Lobby instance = new Lobby();
-    private static readonly string[] DefaultSkins = { "Red", "Blue", "Green", "Orange" };
-    private readonly object _lock = new();
+	private static readonly Lobby instance = new Lobby();
+	private static readonly string[] DefaultSkins = { "Red", "Blue", "Green", "Orange" };
+	private readonly object _lock = new();
 
-    private readonly Dictionary<int, Player> players = new();
-    private readonly Dictionary<int, string> sessionTokens = new();
+	private readonly Dictionary<int, Player> players = new();
+	private readonly Dictionary<int, string> sessionTokens = new();
+	private readonly List<ILobbyObserver> observers = new();
 
-    private int nextPlayerId = 1;
+	private int nextPlayerId = 1;
 
-    public int MaxPlayers { get; } = 4;
+	public int MaxPlayers { get; } = 4;
 
-    private Lobby()
-    {
-    }
+	private Lobby()
+	{
+	}
 
-    public static Lobby GetInstance()
-    {
-        return instance;
-    }
+	public static Lobby GetInstance()
+	{
+		return instance;
+	}
 
-    public int AddPlayer(string connectionId, string sessionToken)
-    {
-        lock (_lock)
-        {
-            var existing = players.Values
-                .FirstOrDefault(p => p.ConnectionId == connectionId);
+	public void Attach(ILobbyObserver observer)
+	{
+		lock (_lock)
+		{
+			if (!observers.Contains(observer))
+				observers.Add(observer);
+		}
+	}
 
-            if (existing != null)
-                return existing.Id;
+	public void Detach(ILobbyObserver observer)
+	{
+		lock (_lock)
+		{
+			observers.Remove(observer);
+		}
+	}
 
-            var returningPlayer = sessionTokens
-                .FirstOrDefault(entry => entry.Value == sessionToken);
-            if (returningPlayer.Value != null && players.TryGetValue(returningPlayer.Key, out var returning))
-            {
-                returning.ConnectionId = connectionId;
-                returning.Ready = false;
-                return returning.Id;
-            }
+	private async Task NotifyAsync(LobbyChange change)
+	{
+		ILobbyObserver[] current;
+		List<Player> snapshot;
 
-            if (players.Count >= MaxPlayers)
-                return 0;
+		lock (_lock)
+		{
+			current = observers.ToArray();
+			snapshot = CopyPlayers();
+		}
 
-            int id = nextPlayerId++;
-            var defaultSkin = DefaultSkins.First(skin =>
-                players.Values.All(player => !player.User.OwnsSkin(skin)));
+		foreach (var observer in current)
+			await observer.OnLobbyChangedAsync(change, snapshot);
+	}
 
-            players[id] = new Player
-            {
-                Id = id,
-                ConnectionId = connectionId,
-                User = new User
-                {
-                    Name = $"Player {id}",
-                    Coins = 100,
-                    Skins = new List<string> { defaultSkin },
-                    EquippedSkin = defaultSkin
-                },
-                Ready = false,
-            };
-            sessionTokens[id] = sessionToken;
+	public async Task<int> AddPlayerAsync(string connectionId, string sessionToken)
+	{
+		int id;
 
-            return id;
-        }
-    }
+		lock (_lock)
+		{
+			var existing = players.Values
+				.FirstOrDefault(p => p.ConnectionId == connectionId);
 
-    public void SetPlayerName(int playerId, string name)
-    {
-        lock (_lock)
-        {
-            if (players.TryGetValue(playerId, out var player))
-            {
-                player.Name = name;
-            }
-        }
-    }
+			if (existing != null)
+				return existing.Id;
 
-    public void SetReady(int playerId, bool ready)
-    {
-        lock (_lock)
-        {
-            if (players.TryGetValue(playerId, out var player))
-            {
-                player.Ready = ready;
-            }
-        }
-    }
+			var returningPlayer = sessionTokens
+				.FirstOrDefault(entry => entry.Value == sessionToken);
+			if (returningPlayer.Value != null && players.TryGetValue(returningPlayer.Key, out var returning))
+			{
+				returning.ConnectionId = connectionId;
+				returning.Ready = false;
+				id = returning.Id;
+			}
+			else
+			{
+				if (players.Count >= MaxPlayers)
+					return 0;
 
-    public bool RemovePlayer(string connectionId)
-    {
-        lock (_lock)
-        {
-            var player = players.Values
-                .FirstOrDefault(p => p.ConnectionId == connectionId);
+				id = nextPlayerId++;
+				var defaultSkin = DefaultSkins.First(skin =>
+					players.Values.All(player => !player.User.OwnsSkin(skin)));
 
-            if (player != null)
-            {
-                players.Remove(player.Id);
-                sessionTokens.Remove(player.Id);
-                return true;
-            }
+				players[id] = new Player
+				{
+					Id = id,
+					ConnectionId = connectionId,
+					User = new User
+					{
+						Name = $"Player {id}",
+						Coins = 100,
+						Skins = new List<string> { defaultSkin },
+						EquippedSkin = defaultSkin
+					},
+					Ready = false,
+				};
+				sessionTokens[id] = sessionToken;
+			}
+		}
 
-            return false;
-        }
-    }
+		await NotifyAsync(LobbyChange.PlayerJoined);
 
-    public bool IsFull()
-    {
-        lock (_lock)
-        {
-            return players.Count >= MaxPlayers;
-        }
-    }
+		return id;
+	}
 
-    public bool IsReady()
-    {
-        lock (_lock)
-        {
-            return players.Count > 0 &&
-                   players.Values.All(p => p.Ready);
-        }
-    }
+	public async Task SetPlayerNameAsync(int playerId, string name)
+	{
+		lock (_lock)
+		{
+			if (!players.TryGetValue(playerId, out var player))
+				return;
 
-    public List<Player> GetPlayers()
-    {
-        lock (_lock)
-        {
-            return players.Values
-                .Select(p => new Player
-                {
-                    Id = p.Id,
-                    ConnectionId = p.ConnectionId,
-                    User = p.User,
-                    Ready = p.Ready,
-                })
-                .ToList();
-        }
-    }
+			player.Name = name;
+		}
 
-    public bool ExecutePlayerCommand(int playerId, Func<Player, bool> execute)
-    {
-        lock (_lock)
-        {
-            if (!players.TryGetValue(playerId, out var player))
-                return false;
-            return execute(player);
-        }
-    }
+		await NotifyAsync(LobbyChange.PlayerRenamed);
+	}
 
-    public void Clear()
-    {
-        lock (_lock)
-        {
-            players.Clear();
-            sessionTokens.Clear();
-            nextPlayerId = 1;
-        }
-    }
+	public async Task SetReadyAsync(int playerId, bool ready)
+	{
+		lock (_lock)
+		{
+			if (!players.TryGetValue(playerId, out var player))
+				return;
+
+			player.Ready = ready;
+		}
+
+		await NotifyAsync(LobbyChange.ReadyChanged);
+	}
+
+	public async Task<bool> RemovePlayerAsync(string connectionId)
+	{
+		lock (_lock)
+		{
+			var player = players.Values
+				.FirstOrDefault(p => p.ConnectionId == connectionId);
+
+			if (player == null)
+				return false;
+
+			players.Remove(player.Id);
+			sessionTokens.Remove(player.Id);
+		}
+
+		await NotifyAsync(LobbyChange.PlayerLeft);
+
+		return true;
+	}
+
+	public bool IsFull()
+	{
+		lock (_lock)
+		{
+			return players.Count >= MaxPlayers;
+		}
+	}
+
+	public bool IsReady()
+	{
+		lock (_lock)
+		{
+			return players.Count > 0 &&
+				   players.Values.All(p => p.Ready);
+		}
+	}
+
+	public List<Player> GetPlayers()
+	{
+		lock (_lock)
+		{
+			return CopyPlayers();
+		}
+	}
+
+	private List<Player> CopyPlayers()
+	{
+		return players.Values
+			.Select(p => new Player
+			{
+				Id = p.Id,
+				ConnectionId = p.ConnectionId,
+				User = p.User,
+				Ready = p.Ready,
+			})
+			.ToList();
+	}
+
+	public bool ExecutePlayerCommand(int playerId, Func<Player, bool> execute)
+	{
+		lock (_lock)
+		{
+			if (!players.TryGetValue(playerId, out var player))
+				return false;
+			return execute(player);
+		}
+	}
+
+	public void Clear()
+	{
+		lock (_lock)
+		{
+			players.Clear();
+			sessionTokens.Clear();
+			nextPlayerId = 1;
+		}
+	}
 }
