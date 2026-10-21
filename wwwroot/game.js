@@ -161,8 +161,6 @@ connection.on("GameStarted", () => {
 
     document.getElementById("lobby").style.display = "none";
     document.getElementById("game").style.display = "block";
-
-    refreshFrame();
 });
 
 const keys = {};
@@ -226,20 +224,174 @@ function sendInput() {
     ).catch(console.error);
 }
 
-function refreshFrame() {
+// ---------- Rendering ----------
 
-    const game =
-        document.getElementById('game');
+const canvas = document.getElementById("gameFrame");
+const ctx = canvas.getContext("2d");
 
-    if (game.style.display === "none")
+// The server sends about 30 frames per second, the browser draws 60.
+// We keep the last two frames and move players smoothly between them.
+let previousFrame = null;
+let currentFrame = null;
+let previousFrameTime = 0;
+let currentFrameTime = 0;
+
+// Used only when the server runs SystemDrawingRenderer (PNG frames)
+let pngFrame = null;
+
+connection.on("Frame", base64 => {
+
+    if (base64.startsWith("iVBOR")) {
+        const image = new Image();
+        image.src = "data:image/png;base64," + base64;
+        pngFrame = image;
         return;
+    }
 
-    const img =
-        document.getElementById('gameFrame');
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const frame = JSON.parse(new TextDecoder().decode(bytes));
 
-    img.src = `/frame?ts=${Date.now()}`;
+    previousFrame = currentFrame;
+    previousFrameTime = currentFrameTime;
+    currentFrame = frame;
+    currentFrameTime = performance.now();
+    pngFrame = null;
+});
+
+function abilityColor(name) {
+    switch (name) {
+        case "Speed Boost": return "gold";
+        case "Shield": return "deepskyblue";
+        case "Ghost": return "gray";
+        default: return "black";
+    }
 }
 
+// Position between the previous and the current server frame
+function smoothPosition(player) {
 
-setInterval(refreshFrame, 100);
+    if (!previousFrame)
+        return player;
+
+    const old = previousFrame.players.find(p => p.id === player.id);
+
+    if (!old)
+        return player;
+
+    const interval = currentFrameTime - previousFrameTime;
+    const t = Math.min((performance.now() - currentFrameTime) / interval, 1);
+
+    return {
+        x: old.x + (player.x - old.x) * t,
+        y: old.y + (player.y - old.y) * t
+    };
+}
+
+function drawFrame() {
+
+    requestAnimationFrame(drawFrame);
+
+    if (document.getElementById("game").style.display !== "block")
+        return;
+
+    if (pngFrame) {
+        ctx.drawImage(pngFrame, 0, 0, canvas.width, canvas.height);
+        return;
+    }
+
+    if (!currentFrame)
+        return;
+
+    // Area outside the map
+    ctx.fillStyle = "#333";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Camera: the canvas shows only the part of the map around our player
+    const camera = cameraPosition();
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
+
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, currentFrame.width, currentFrame.height);
+    drawGrid();
+    ctx.font = "bold 13px Arial";
+
+    ctx.fillStyle = "dimgray";
+    currentFrame.walls.forEach(wall => {
+        if (wall.isRound) {
+            ctx.beginPath();
+            ctx.ellipse(wall.x + wall.width / 2, wall.y + wall.height / 2,
+                wall.width / 2, wall.height / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+        }
+    });
+
+    currentFrame.abilities.forEach(ability => {
+        ctx.fillStyle = abilityColor(ability.name);
+        ctx.beginPath();
+        ctx.arc(ability.x + 15, ability.y + 15, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "black";
+        ctx.fillText(ability.name[0], ability.x + 10, ability.y + 20);
+    });
+
+    currentFrame.players.forEach(player => {
+        const position = smoothPosition(player);
+
+        ctx.fillStyle = player.skin;
+        ctx.fillRect(position.x, position.y, 50, 50);
+
+        if (player.ability) {
+            ctx.strokeStyle = abilityColor(player.ability);
+            ctx.lineWidth = 4;
+            ctx.strokeRect(position.x - 2, position.y - 2, 54, 54);
+            ctx.fillStyle = "black";
+            ctx.fillText(player.ability, position.x, position.y - 8);
+        }
+    });
+
+    ctx.restore();
+}
+
+// Top-left corner of the visible area, centered on our player
+function cameraPosition() {
+
+    const me = currentFrame.players.find(p => p.id === playerId);
+
+    if (!me)
+        return { x: 0, y: 0 };
+
+    const position = smoothPosition(me);
+    const x = position.x + 25 - canvas.width / 2;
+    const y = position.y + 25 - canvas.height / 2;
+
+    return {
+        x: Math.max(0, Math.min(x, currentFrame.width - canvas.width)),
+        y: Math.max(0, Math.min(y, currentFrame.height - canvas.height))
+    };
+}
+
+// Light grid so movement is visible even when no walls are on screen
+function drawGrid() {
+
+    ctx.strokeStyle = "#eee";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+
+    for (let x = 0; x <= currentFrame.width; x += 100) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, currentFrame.height);
+    }
+
+    for (let y = 0; y <= currentFrame.height; y += 100) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(currentFrame.width, y);
+    }
+
+    ctx.stroke();
+}
+
+requestAnimationFrame(drawFrame);
 

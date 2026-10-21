@@ -17,7 +17,7 @@ public class Map
 
     public int Width { get; }
     public int Height { get; }
-    public float AbilitySpawnInterval { get; set; } = 5f;
+    public float AbilitySpawnInterval { get; set; } = 2f;
 
     public IReadOnlyList<Ability> Abilities => abilities;
     public IReadOnlyList<Wall> Walls => walls;

@@ -2,7 +2,7 @@ namespace MyGame;
 
 public class DefaultMapBuilder : IMapBuilder
 {
-    private const int WallCount = 3;
+    private const int WallCount = 25;
     private const int MinWallSize = 40;
     private const int MaxWallSize = 120;
     private const int WallSpacing = 40;
@@ -55,10 +55,10 @@ public class DefaultMapBuilder : IMapBuilder
 
     private static bool OverlapsStartingPosition(Wall wall)
     {
-        float[] startingXPositions = [100, 700, 500, 300];
+        float[] startingXPositions = [300, 2100, 1200, 1650];
 
         return startingXPositions.Any(x =>
             x < wall.X + wall.Width && wall.X < x + 50 &&
-            300 < wall.Y + wall.Height && wall.Y < 350);
+            900 < wall.Y + wall.Height && wall.Y < 950);
     }
 }

@@ -2,7 +2,7 @@ namespace MyGame;
 
 public class SpaceMapBuilder : IMapBuilder
 {
-    private const int RoundWallCount = 7;
+    private const int RoundWallCount = 60;
     private const int MinDiameter = 55;
     private const int MaxDiameter = 90;
     private const int WallSpacing = 30;
@@ -50,11 +50,11 @@ public class SpaceMapBuilder : IMapBuilder
 
     private static bool OverlapsStartingPosition(Wall wall)
     {
-        float[] startingXPositions = [100, 700, 500, 300];
+        float[] startingXPositions = [300, 2100, 1200, 1650];
 
         return startingXPositions.Any(x =>
             x < wall.X + wall.Width && wall.X < x + 50 &&
-            300 < wall.Y + wall.Height && wall.Y < 350);
+            900 < wall.Y + wall.Height && wall.Y < 950);
     }
 
     public Map GetMap() => map ?? throw new InvalidOperationException("BuildMap must be called before accessing the map.");
