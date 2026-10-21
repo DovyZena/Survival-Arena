@@ -38,7 +38,7 @@ public class GameManager
         if (players.Count == 0)
             return false;
 
-        _gameState.InitializeFromLobby(players);
+        _gameState.InitializeFromLobby(players, _lobby.SelectedMap);
 
         CreateMap();
 
@@ -59,7 +59,7 @@ public class GameManager
 
         var players = _lobby.GetPlayers();
 
-        _gameState.InitializeFromLobby(players);
+        _gameState.InitializeFromLobby(players, _lobby.SelectedMap);
 
         CreateMap();
     }

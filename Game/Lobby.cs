@@ -13,8 +13,18 @@ public class Lobby
 	private readonly List<ILobbyObserver> observers = new();
 
 	private int nextPlayerId = 1;
+	private MapType selectedMap = MapType.Default;
 
 	public int MaxPlayers { get; } = 4;
+
+	public MapType SelectedMap
+	{
+		get
+		{
+			lock (_lock)
+				return selectedMap;
+		}
+	}
 
 	private Lobby()
 	{
@@ -161,6 +171,12 @@ public class Lobby
 		}
 	}
 
+	public void SetMapChoice(MapType mapType)
+	{
+		lock (_lock)
+			selectedMap = mapType;
+	}
+
 	public bool IsReady()
 	{
 		lock (_lock)
@@ -208,6 +224,7 @@ public class Lobby
 			players.Clear();
 			sessionTokens.Clear();
 			nextPlayerId = 1;
+			selectedMap = MapType.Default;
 		}
 	}
 }

@@ -6,7 +6,6 @@
 let playerId = 0;
 let joined = false;
 let ready = false;
-
 function getSessionToken() {
     let token = sessionStorage.getItem("survivalArenaSessionToken");
     if (!token) {
@@ -22,6 +21,7 @@ function showJoinedLobby(name, resumed = false) {
     document.getElementById("joinButton").disabled = true;
     document.getElementById("readyButton").disabled = false;
     document.getElementById("shopButton").disabled = false;
+    document.getElementById("mapChoice").disabled = false;
     document.getElementById("status").innerText = resumed
         ? "Returned to lobby. Press Ready when you are ready."
         : "Joined lobby. Press Ready.";
@@ -42,6 +42,7 @@ connection.start()
             playerId = id;
             joined = true;
             await connection.invoke("SetName", savedName);
+            await loadMapChoice();
             showJoinedLobby(savedName, true);
         }
 
@@ -62,22 +63,23 @@ document.getElementById("joinButton").addEventListener("click", () => {
     sessionStorage.setItem("survivalArenaPlayerName", name);
 
     connection.invoke("Join", token)
-        .then(id => {
+        .then(async id => {
+            if (!id) throw new Error("Could not join the lobby.");
 
             playerId = id;
             joined = true;
 
-            console.log("Joined as player", id);
-
-            return connection.invoke("SetName", name);
-        })
-        .then(() => {
-
+            await connection.invoke("SetName", name);
+            await loadMapChoice();
             showJoinedLobby(name);
-
         })
         .catch(console.error);
 });
+
+async function loadMapChoice() {
+    const mapChoice = await connection.invoke("GetMapChoice");
+    document.getElementById("mapChoice").value = mapChoice;
+}
 
 connection.on("LobbyPlayers", players => {
 
@@ -100,6 +102,25 @@ connection.on("LobbyPlayers", players => {
         container.appendChild(div);
 
     });
+
+});
+
+connection.on("MapChoiceChanged", mapChoice => {
+    document.getElementById("mapChoice").value = mapChoice;
+});
+
+document.getElementById("mapChoice").addEventListener("change", event => {
+    if (!joined) return;
+
+    connection.invoke("SetMapChoice", event.target.value)
+        .then(async accepted => {
+            if (!accepted)
+                await loadMapChoice();
+        })
+        .catch(async error => {
+            console.error(error);
+            await loadMapChoice();
+        });
 });
 
 document.getElementById("shopButton").addEventListener("click", async () => {
