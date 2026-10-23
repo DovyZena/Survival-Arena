@@ -133,6 +133,17 @@ public class GameState
                         Height = w.Height,
                         IsRound = w.IsRound
                     })
+                    .ToList(),
+                Enemies = (Map?.Enemies ?? [])
+                    .Select(e => new EnemySnapshot
+                    {
+                        Type = e.Type,
+                        X = e.X,
+                        Y = e.Y,
+                        Width = e.Width,
+                        Height = e.Height,
+                        TimeRemaining = e is Bomb bomb ? bomb.TimeRemaining : null
+                    })
                     .ToList()
             };
         }
@@ -221,6 +232,7 @@ public class GameState
         public List<PlayerSnapshot> Players { get; set; } = new();
         public List<AbilitySnapshot> Abilities { get; set; } = new();
         public List<WallSnapshot> Walls { get; set; } = new();
+        public List<EnemySnapshot> Enemies { get; set; } = new();
     }
 
     public class AbilitySnapshot
@@ -237,6 +249,16 @@ public class GameState
         public float Width;
         public float Height;
         public bool IsRound;
+    }
+
+    public class EnemySnapshot
+    {
+        public string Type = "";
+        public float X;
+        public float Y;
+        public float Width;
+        public float Height;
+        public double? TimeRemaining;
     }
 
     public class PlayerSnapshot

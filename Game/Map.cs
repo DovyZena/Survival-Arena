@@ -11,7 +11,9 @@ public class Map
     private readonly AbilityFactory abilityFactory = new();
     private readonly List<Ability> abilities = new();
     private readonly List<Wall> walls = new();
+    private readonly List<Enemy> enemies = new();
     private readonly Random random = new();
+    private readonly DefaultEnemyFactory enemyFactory = EnemyFactory.CreateDefaultEnemy();
 
     private float abilitySpawnTimer;
 
@@ -21,6 +23,10 @@ public class Map
 
     public IReadOnlyList<Ability> Abilities => abilities;
     public IReadOnlyList<Wall> Walls => walls;
+    public IReadOnlyList<Enemy> Enemies => enemies;
+    public float EnemySpawnInterval { get; set; } = 3f;
+    private float enemySpawnTimer;
+    private int enemySpawnIndex;
 
     public Map(int width, int height)
     {
@@ -80,14 +86,87 @@ public class Map
 
     public void Update(float seconds, IEnumerable<Player> players)
     {
+        var playerList = players.ToList();
+        SpawnEnemies(seconds, playerList);
+        foreach (var enemy in enemies)
+            enemy.Update(seconds);
+        enemies.RemoveAll(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList));
+
         SpawnAbilities(seconds);
         ExpireAbilities(seconds);
 
-        foreach (var player in players)
+        foreach (var player in playerList)
         {
             UpdateActiveAbility(player, seconds);
             TryPickUp(player);
         }
+    }
+
+    private void SpawnEnemies(float seconds, IReadOnlyList<Player> players)
+    {
+        enemySpawnTimer += seconds;
+        if (enemySpawnTimer < EnemySpawnInterval)
+            return;
+        enemySpawnTimer -= EnemySpawnInterval;
+
+        var type = (enemySpawnIndex++ % 3) switch
+        {
+            0 => "Lazer",
+            1 => "Bomb",
+            _ => "Rocket"
+        };
+        var size = type switch { "Lazer" => 8, "Bomb" => 36, _ => 28 };
+        var speed = random.Next(120, 301);
+        var x = random.Next(0, Math.Max(1, Width - size));
+        var y = -size;
+        var horizontalDirection = 0f;
+
+        if (type == "Rocket")
+        {
+            horizontalDirection = random.Next(0, 2) == 0 ? 1 : -1;
+            x = horizontalDirection > 0 ? -size : Width;
+            y = random.Next(0, Math.Max(1, Height - size + 1));
+        }
+
+        if (type == "Bomb")
+        {
+            var positionFound = false;
+            for (var attempt = 0; attempt < 100; attempt++)
+            {
+                x = random.Next(0, Math.Max(1, Width - size));
+                y = random.Next(0, Math.Max(1, Height - size));
+                if (!IntersectsWall(x, y, size, size) && !OverlapsPlayer(x, y, size, size, players))
+                {
+                    positionFound = true;
+                    break;
+                }
+            }
+            if (!positionFound)
+                return;
+        }
+
+        var enemy = enemyFactory.CreateEnemy(type, x, y, type == "Bomb" ? 0 : speed,
+            type == "Bomb" ? 18 : type == "Lazer" ? 8 : 28,
+            type == "Bomb" ? 6 : type == "Lazer" ? 48 : 32);
+        if (enemy.Type == "Rocket")
+            enemy.HorizontalDirection = horizontalDirection;
+        enemies.Add(enemy);
+    }
+
+    private bool HasEnemyCollision(Enemy enemy, IReadOnlyList<Player> players)
+    {
+        var outsideMap = enemy.X + enemy.Width < 0 || enemy.X > Width ||
+                         enemy.Y + enemy.Height < 0 || enemy.Y > Height;
+        var hitsWall = enemy.Type != "Rocket" && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
+        return outsideMap || hitsWall ||
+               OverlapsPlayer(enemy.X, enemy.Y, enemy.Width, enemy.Height, players);
+    }
+
+    private static bool OverlapsPlayer(float x, float y, float width, float height, IReadOnlyList<Player> players)
+    {
+        return players.Any(player =>
+            x < player.X + PlayerSize && player.X < x + width &&
+            y < player.Y + PlayerSize && player.Y < y + height);
     }
 
     private void SpawnAbilities(float seconds)
