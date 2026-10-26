@@ -1,0 +1,16 @@
+public class Lazer : Enemy
+{
+    double width;
+    double length;
+    string color;
+
+    public Lazer(int x, int y, int speed, double width, double length, string color) : base(x, y, speed)
+    {
+        Type = "Lazer";
+        Width = (float)Math.Max(4, width);
+        Height = (float)Math.Max(20, length);
+        this.width = width;
+        this.length = length;
+        this.color = color;
+    }
+}

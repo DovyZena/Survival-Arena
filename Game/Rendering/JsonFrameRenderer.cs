@@ -21,7 +21,8 @@ public class JsonFrameRenderer : IFrameRenderer
 			Height = height,
 			snap.Players,
 			snap.Abilities,
-			snap.Walls
+			snap.Walls,
+			snap.Enemies
 		};
 
 		return JsonSerializer.SerializeToUtf8Bytes(frame, Options);

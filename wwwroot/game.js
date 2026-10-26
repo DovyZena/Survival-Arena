@@ -328,6 +328,41 @@ function drawFrame() {
         }
     });
 
+    currentFrame.enemies?.forEach(enemy => {
+        ctx.fillStyle = "red";
+        if (enemy.type === "Lazer") {
+            ctx.strokeStyle = "red";
+            ctx.lineWidth = enemy.width;
+            ctx.beginPath();
+            ctx.moveTo(enemy.x + enemy.width / 2, enemy.y);
+            ctx.lineTo(enemy.x + enemy.width / 2, enemy.y + enemy.height);
+            ctx.stroke();
+        } else if (enemy.type === "Bomb") {
+            ctx.beginPath();
+            ctx.arc(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2,
+                Math.min(enemy.width, enemy.height) / 2, 0, Math.PI * 2);
+            ctx.fill();
+            if (enemy.timeRemaining != null) {
+                const timer = `${Math.max(0, enemy.timeRemaining).toFixed(1)}s`;
+                const centerX = enemy.x + enemy.width / 2;
+                ctx.textAlign = "center";
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = "white";
+                ctx.strokeText(timer, centerX, enemy.y - 6);
+                ctx.fillStyle = "black";
+                ctx.fillText(timer, centerX, enemy.y - 6);
+                ctx.textAlign = "left";
+            }
+        } else {
+            ctx.beginPath();
+            ctx.moveTo(enemy.x + enemy.width / 2, enemy.y);
+            ctx.lineTo(enemy.x + enemy.width, enemy.y + enemy.height);
+            ctx.lineTo(enemy.x, enemy.y + enemy.height);
+            ctx.closePath();
+            ctx.fill();
+        }
+    });
+
     currentFrame.abilities.forEach(ability => {
         ctx.fillStyle = abilityColor(ability.name);
         ctx.beginPath();
