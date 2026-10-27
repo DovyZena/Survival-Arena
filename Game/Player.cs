@@ -48,10 +48,15 @@ public class Player
     public bool CanPassWalls { get; set; }
 
     // Player operations
-    public void Move(float vx, float vy)
+    public IMovementStrategy MovementStrategy { get; private set; } = new NormalMovement();
+
+    public void SetMovementStrategy(IMovementStrategy strategy)
     {
-        VX = vx * Speed;
-        VY = vy * Speed;
+        MovementStrategy = strategy;
+    }
+    public void Move(float X, float Y)
+    {
+        MovementStrategy.Move(this, X, Y);
     }
 
     public void TakeDamage(int amount)

@@ -6,13 +6,14 @@ public class GameHub : Hub
 {
 	private readonly GameState _gameState;
 	private readonly Lobby _lobby;
-	private readonly Shop _shop;
+	private readonly ShopFacade _shopFacade;
+	private readonly ShopMenu _shopMenu;
 
 	public GameHub(GameState gameState)
 	{
 		_gameState = gameState;
 		_lobby = Lobby.GetInstance();
-		_shop = new Shop(_lobby);
+		_shopMenu = new ShopMenu(new ShopFacade(_lobby));
 	}
 
 	public async Task<int> Join(string sessionToken)
@@ -60,14 +61,14 @@ public class GameHub : Hub
 	public Shop.ShopStatus GetShopStatus()
 	{
 		var player = GetCurrentPlayer();
-		return player == null ? new Shop.ShopStatus() : _shop.GetStatus(player.Id);
+		return player == null ? new Shop.ShopStatus() : _shopMenu.Show(player.Id);
 	}
 
 	public async Task<Shop.ShopStatus> BuySkin(string skin)
 	{
 		var player = GetCurrentPlayer();
 		if (player != null)
-			_shop.BuySkin(player.Id, skin);
+			_shopMenu.OnBuyClicked(player.Id, skin);
 
 		await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());
 		return GetShopStatus();
@@ -77,14 +78,14 @@ public class GameHub : Hub
 	{
 		var player = GetCurrentPlayer();
 		if (player != null)
-			_shop.EquipSkin(player.Id, skin);
+			_shopMenu.OnEquipClicked(player.Id, skin);
 		return GetShopStatus();
 	}
 
 	public async Task<bool> UndoShopAction()
 	{
 		var player = GetCurrentPlayer();
-		if (player == null || !_shop.UndoLastAction(player.Id))
+		if (player == null || !_shopMenu.OnUndoClicked(player.Id))
 			return false;
 
 		await Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers());

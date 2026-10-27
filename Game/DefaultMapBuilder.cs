@@ -6,6 +6,7 @@ public class DefaultMapBuilder : IMapBuilder
     private const int MinWallSize = 40;
     private const int MaxWallSize = 120;
     private const int WallSpacing = 40;
+    private readonly IWallTheme wallTheme = new DefaultWallTheme();
     private Map? map;
 
     public void BuildMap(int width, int height)
@@ -32,7 +33,11 @@ public class DefaultMapBuilder : IMapBuilder
 
             var x = random.Next(0, map.Width - wallWidth + 1);
             var y = random.Next(0, map.Height - wallHeight + 1);
-            var wall = new Wall(x, y, wallWidth, wallHeight);
+
+            bool isMoving = random.Next(0, 100) < 30; // 30% chance 
+            Wall wall = isMoving
+                ? new MovingWall(x, y, wallWidth, wallHeight, wallTheme)
+                : new StaticWall(x, y, wallWidth, wallHeight, wallTheme);
 
             if (map.Walls.Any(existing => OverlapsWithSpacing(existing, wall)) ||
                 OverlapsStartingPosition(wall))

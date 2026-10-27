@@ -25,12 +25,15 @@ public class Lobby
 				return selectedMap;
 		}
 	}
-
+	private readonly ShopFacade _shopFacade;
 	private Lobby()
 	{
-	}
+        _shopFacade = new ShopFacade(this);
+    }
 
-	public static Lobby GetInstance()
+	public Shop.ShopStatus OpenShop(int playerId) => _shopFacade.GetStatus(playerId);
+
+    public static Lobby GetInstance()
 	{
 		return instance;
 	}

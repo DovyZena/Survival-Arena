@@ -87,6 +87,12 @@ public class Map
     public void Update(float seconds, IEnumerable<Player> players)
     {
         var playerList = players.ToList();
+
+        foreach (var wall in walls)
+        {
+            wall.Update(seconds);
+        }
+
         SpawnEnemies(seconds, playerList);
         foreach (var enemy in enemies)
             enemy.Update(seconds);
