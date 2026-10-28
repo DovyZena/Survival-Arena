@@ -316,8 +316,15 @@ function drawFrame() {
     drawGrid();
     ctx.font = "bold 13px Arial";
 
-    ctx.fillStyle = "dimgray";
     currentFrame.walls.forEach(wall => {
+        ctx.save();
+        ctx.fillStyle = wall.color || "dimgray";
+
+        if (wall.glowIntensity > 0) {
+            ctx.shadowColor = wall.color;
+            ctx.shadowBlur = 15 * wall.glowIntensity;
+        }
+
         if (wall.isRound) {
             ctx.beginPath();
             ctx.ellipse(wall.x + wall.width / 2, wall.y + wall.height / 2,
@@ -326,6 +333,8 @@ function drawFrame() {
         } else {
             ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
         }
+
+        ctx.restore();
     });
 
     currentFrame.enemies?.forEach(enemy => {

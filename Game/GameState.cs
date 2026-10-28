@@ -131,7 +131,9 @@ public class GameState
                         Y = w.Y,
                         Width = w.Width,
                         Height = w.Height,
-                        IsRound = w.IsRound
+                        IsRound = w.IsRound,
+                        Color = w.Theme.Color,
+                        GlowIntensity = w.Theme.GlowIntensity
                     })
                     .ToList(),
                 Enemies = (Map?.Enemies ?? [])
@@ -249,6 +251,8 @@ public class GameState
         public float Width;
         public float Height;
         public bool IsRound;
+        public string Color = "";
+        public float GlowIntensity;
     }
 
     public class EnemySnapshot

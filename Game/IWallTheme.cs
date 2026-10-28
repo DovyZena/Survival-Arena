@@ -16,7 +16,7 @@ public class DefaultWallTheme : IWallTheme
 
 public class SpaceWallTheme : IWallTheme
 {
-    public string Color { get; } = "NeonBlue";
+    public string Color { get; } = "#00E5FF";
     public string TexturePath { get; } = "textures/wall_space.png";
     public float GlowIntensity { get; } = 1.5f;
 }
