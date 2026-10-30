@@ -13,4 +13,6 @@ public class SpaceLazer : Enemy
         this.length = length;
         this.color = color;
     }
+
+    public override void Update(float seconds) => Move(seconds);
 }

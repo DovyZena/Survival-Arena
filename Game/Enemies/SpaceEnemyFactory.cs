@@ -1,6 +1,6 @@
 public class SpaceEnemyFactory : EnemyFactory
 {
-    public static Enemy CreateSpaceEnemy(string type, int x, int y, int speed, double param1, double param2)
+    public Enemy CreateEnemy(string type, int x, int y, int speed, double param1 = 0, double param2 = 0)
     {  
        if (type == "Rocket")
        {
@@ -12,7 +12,7 @@ public class SpaceEnemyFactory : EnemyFactory
        }
        else if (type == "Lazer")
        {
-           return new SpaceLazer(x, y, speed, param1, param2, "red");
+           return new SpaceLazer(x, y, speed, param1, param2, "purple");
        }
        else
        {

@@ -2,6 +2,7 @@ public class Bomb : Enemy
 {
     double radius;
     public double TimeRemaining { get; private set; }
+    public bool CanSpawnCopiesOnExplosion { get; set; } = true;
 
     public Bomb(int x, int y, int speed, double radius, double time) : base(x, y, speed)
     {
@@ -17,4 +18,7 @@ public class Bomb : Enemy
         if (TimeRemaining <= 0)
             Destroy();
     }
+
+    public new Bomb ShallowClone() => (Bomb)base.ShallowClone();
+    public void ResetFuse(double time) => TimeRemaining = time;
 }

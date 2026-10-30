@@ -1,6 +1,11 @@
 public class BaseEnemyDecorator : IEnemy
 {
     protected IEnemy enemy;
+    public int Speed
+    {
+        get => enemy.Speed;
+        set => enemy.Speed = value;
+    }
 
     public BaseEnemyDecorator(IEnemy enemy)
     {

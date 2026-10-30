@@ -12,7 +12,7 @@ public class SpaceMapBuilder : IMapBuilder
 
     public void BuildMap(int width, int height)
     {
-        map = new Map(width, height);
+        map = new Map(width, height, useSpaceEnemies: true);
     }
 
     public void BuildWalls()
