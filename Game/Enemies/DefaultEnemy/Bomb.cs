@@ -19,15 +19,11 @@ public class Bomb : Enemy, IPrototype
             Destroy();
     }
 
-    public new Bomb ShallowClone() => (Bomb)base.ShallowClone();
     public void ResetFuse(double time) => TimeRemaining = time;
-    public override Bomb DeepClone()
+    public override Bomb Clone()
     {
-        var clone = new Bomb((int)X, (int)Y, Speed, radius, TimeRemaining)
-        {
-            CanSpawnCopiesOnExplosion = CanSpawnCopiesOnExplosion
-        };
-        CopyTo(clone);
+        var clone = (Bomb)MemberwiseClone();
+        LogClone("Shallow", clone);
         return clone;
     }
 }

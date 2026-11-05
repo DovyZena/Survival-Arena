@@ -215,7 +215,7 @@ public class Map
         var horizontalDirection = laser.HorizontalDirection == 0 ? 1 : laser.HorizontalDirection;
         foreach (var spread in new[] { -0.5f, 0f, 0.5f })
         {
-            var clone = laser.DeepClone();
+            var clone = laser.Clone();
             clone.X = laser.X;
             clone.Y = laser.Y;
             clone.VerticalDirection = -1f;
@@ -242,7 +242,7 @@ public class Map
         {
             foreach (var offsetPosition in offsets)
             {
-                var fragment = bomb.ShallowClone();
+                var fragment = bomb.Clone();
                 fragment.X += offsetPosition.X;
                 fragment.Y += offsetPosition.Y;
                 fragment.ResetFuse(fragmentFuse);
@@ -254,7 +254,7 @@ public class Map
         {
             foreach (var offsetPosition in offsets)
             {
-                var fragment = spaceBomb.ShallowClone();
+                var fragment = spaceBomb.Clone();
                 fragment.X += offsetPosition.X;
                 fragment.Y += offsetPosition.Y;
                 fragment.ResetFuse(fragmentFuse);

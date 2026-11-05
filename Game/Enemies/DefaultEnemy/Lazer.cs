@@ -16,7 +16,7 @@ public class Lazer : Enemy
 
     public override void Update(float seconds) => Move(seconds);
 
-    public override Lazer DeepClone()
+    public override Lazer Clone()
     {
         var clone = new Lazer((int)X, (int)Y, Speed, width, length, color);
         CopyTo(clone);

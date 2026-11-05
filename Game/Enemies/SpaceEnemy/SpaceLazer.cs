@@ -16,7 +16,7 @@ public class SpaceLazer : Enemy
 
     public override void Update(float seconds) => Move(seconds);
 
-    public override SpaceLazer DeepClone()
+    public override SpaceLazer Clone()
     {
         var clone = new SpaceLazer((int)X, (int)Y, Speed, width, length, color);
         CopyTo(clone);

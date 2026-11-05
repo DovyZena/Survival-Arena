@@ -5,7 +5,7 @@ public class Enemy : IEnemy, IPrototype
     {
         public int DebugValue { get; set; }
 
-        public MutableState DeepClone() => new() { DebugValue = DebugValue };
+        public MutableState Copy() => new() { DebugValue = DebugValue };
     }
 
     public float X { get; set; }
@@ -28,15 +28,7 @@ public class Enemy : IEnemy, IPrototype
         Speed = speed;
     }
 
-    public virtual Enemy Clone() => DeepClone();
-    public virtual Enemy ShallowClone()
-    {
-        var clone = (Enemy)MemberwiseClone();
-        LogClone("Shallow", clone);
-        return clone;
-    }
-
-    public virtual Enemy DeepClone()
+    public virtual Enemy Clone()
     {
         var clone = new Enemy((int)X, (int)Y, Speed);
         CopyTo(clone);
@@ -51,11 +43,11 @@ public class Enemy : IEnemy, IPrototype
         clone.VerticalDirection = VerticalDirection;
         clone.SplitsOnWallHit = SplitsOnWallHit;
         clone.Color = Color;
-        clone.State = State.DeepClone();
+        clone.State = State.Copy();
         LogClone("Deep", clone);
     }
 
-    private void LogClone(string copyType, Enemy clone)
+    protected void LogClone(string copyType, Enemy clone)
     {
         var sourceId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         var cloneId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(clone);

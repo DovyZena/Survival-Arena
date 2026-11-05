@@ -19,17 +19,12 @@ public class SpaceBomb : Enemy
             Destroy();
     }
 
-    public new SpaceBomb ShallowClone() => (SpaceBomb)base.ShallowClone();
-
     public void ResetFuse(double time) => TimeRemaining = time;
 
-    public override SpaceBomb DeepClone()
+    public override SpaceBomb Clone()
     {
-        var clone = new SpaceBomb((int)X, (int)Y, Speed, radius, TimeRemaining)
-        {
-            CanSpawnCopiesOnExplosion = CanSpawnCopiesOnExplosion
-        };
-        CopyTo(clone);
+        var clone = (SpaceBomb)MemberwiseClone();
+        LogClone("Shallow", clone);
         return clone;
     }
 }

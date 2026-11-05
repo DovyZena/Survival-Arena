@@ -17,7 +17,7 @@ public class SpaceRocket : Enemy
         X += Speed * HorizontalDirection * seconds;
     }
 
-    public override SpaceRocket DeepClone()
+    public override SpaceRocket Clone()
     {
         var clone = new SpaceRocket((int)X, (int)Y, Speed, width, height);
         CopyTo(clone);
