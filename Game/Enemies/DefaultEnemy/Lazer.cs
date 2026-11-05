@@ -1,8 +1,8 @@
 public class Lazer : Enemy
 {
-    double width;
-    double length;
-    string color;
+    readonly double width;
+    readonly double length;
+    readonly string color;
 
     public Lazer(int x, int y, int speed, double width, double length, string color) : base(x, y, speed)
     {
@@ -15,4 +15,11 @@ public class Lazer : Enemy
     }
 
     public override void Update(float seconds) => Move(seconds);
+
+    public override Lazer DeepClone()
+    {
+        var clone = new Lazer((int)X, (int)Y, Speed, width, length, color);
+        CopyTo(clone);
+        return clone;
+    }
 }

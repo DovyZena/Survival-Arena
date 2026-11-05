@@ -1,6 +1,6 @@
-public class Bomb : Enemy
+public class Bomb : Enemy, IPrototype
 {
-    double radius;
+    readonly double radius;
     public double TimeRemaining { get; private set; }
     public bool CanSpawnCopiesOnExplosion { get; set; } = true;
 
@@ -21,4 +21,13 @@ public class Bomb : Enemy
 
     public new Bomb ShallowClone() => (Bomb)base.ShallowClone();
     public void ResetFuse(double time) => TimeRemaining = time;
+    public override Bomb DeepClone()
+    {
+        var clone = new Bomb((int)X, (int)Y, Speed, radius, TimeRemaining)
+        {
+            CanSpawnCopiesOnExplosion = CanSpawnCopiesOnExplosion
+        };
+        CopyTo(clone);
+        return clone;
+    }
 }

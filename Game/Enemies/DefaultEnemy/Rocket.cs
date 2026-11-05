@@ -1,7 +1,7 @@
 public class Rocket : Enemy
 {
-    double width;
-    double height;
+    readonly double width;
+    readonly double height;
 
     public Rocket(int x, int y, int speed, double width, double height) : base(x, y, speed)
     {
@@ -15,5 +15,12 @@ public class Rocket : Enemy
     public override void Update(float seconds)
     {
         X += Speed * HorizontalDirection * seconds;
+    }
+
+    public override Rocket DeepClone()
+    {
+        var clone = new Rocket((int)X, (int)Y, Speed, width, height);
+        CopyTo(clone);
+        return clone;
     }
 }

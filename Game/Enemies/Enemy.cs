@@ -38,17 +38,13 @@ public class Enemy : IEnemy, IPrototype
 
     public virtual Enemy DeepClone()
     {
-        Enemy clone = Type switch
-        {
-            "Bomb" => new Bomb((int)X, (int)Y, Speed, Width / 2, ((Bomb)this).TimeRemaining),
-            "Rocket" => new Rocket((int)X, (int)Y, Speed, Width, Height),
-            "Lazer" => new Lazer((int)X, (int)Y, Speed, Width, Height, "red"),
-            "SpaceBomb" => new SpaceBomb((int)X, (int)Y, Speed, Width / 2, ((SpaceBomb)this).TimeRemaining),
-            "SpaceRocket" => new SpaceRocket((int)X, (int)Y, Speed, Width, Height),
-            "SpaceLazer" => new SpaceLazer((int)X, (int)Y, Speed, Width, Height, "red"),
-            _ => new Enemy((int)X, (int)Y, Speed)
-        };
+        var clone = new Enemy((int)X, (int)Y, Speed);
+        CopyTo(clone);
+        return clone;
+    }
 
+    protected void CopyTo(Enemy clone)
+    {
         clone.X = X;
         clone.Y = Y;
         clone.HorizontalDirection = HorizontalDirection;
@@ -57,7 +53,6 @@ public class Enemy : IEnemy, IPrototype
         clone.Color = Color;
         clone.State = State.DeepClone();
         LogClone("Deep", clone);
-        return clone;
     }
 
     private void LogClone(string copyType, Enemy clone)

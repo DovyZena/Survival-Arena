@@ -1,6 +1,6 @@
 public class SpaceBomb : Enemy
 {
-    double radius;
+    readonly double radius;
     public double TimeRemaining { get; private set; }
     public bool CanSpawnCopiesOnExplosion { get; set; } = true;
 
@@ -22,4 +22,14 @@ public class SpaceBomb : Enemy
     public new SpaceBomb ShallowClone() => (SpaceBomb)base.ShallowClone();
 
     public void ResetFuse(double time) => TimeRemaining = time;
+
+    public override SpaceBomb DeepClone()
+    {
+        var clone = new SpaceBomb((int)X, (int)Y, Speed, radius, TimeRemaining)
+        {
+            CanSpawnCopiesOnExplosion = CanSpawnCopiesOnExplosion
+        };
+        CopyTo(clone);
+        return clone;
+    }
 }

@@ -184,9 +184,16 @@ public class Map
         var enemySpeed = type == "Bomb" ? 0 : speed;
         var param1 = type == "Bomb" ? 18 : type == "Lazer" ? 8 : 28;
         var param2 = type == "Bomb" ? 6 : type == "Lazer" ? 48 : 32;
-        Enemy enemy = useSpaceEnemies
-            ? EnemyFactory.CreateSpaceEnemy().CreateEnemy(type, x, y, enemySpeed, param1, param2)
-            : EnemyFactory.CreateDefaultEnemy().CreateEnemy(type, x, y, enemySpeed, param1, param2);
+        EnemyFactory factory = useSpaceEnemies
+            ? new SpaceEnemyFactory()
+            : new DefaultEnemyFactory();
+        Enemy enemy = type switch
+        {
+            "Bomb" => factory.CreateBomb(x, y, enemySpeed, param1, param2),
+            "Rocket" => factory.CreateRocket(x, y, enemySpeed, param1, param2),
+            "Lazer" => factory.CreateLazer(x, y, enemySpeed, param1, param2),
+            _ => throw new ArgumentException($"Unknown enemy type: {type}", nameof(type))
+        };
         if (useSpaceEnemies)
             enemy.Color = "purple";
         if (enemy.Type is "Rocket" or "SpaceRocket")
