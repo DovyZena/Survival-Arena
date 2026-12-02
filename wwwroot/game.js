@@ -6,6 +6,7 @@
 let playerId = 0;
 let joined = false;
 let ready = false;
+let localPlayerDied = false;
 function getSessionToken() {
     let token = sessionStorage.getItem("survivalArenaSessionToken");
     if (!token) {
@@ -159,8 +160,23 @@ connection.on("GameStarted", () => {
 
     console.log("Game started!");
 
+    localPlayerDied = false;
     document.getElementById("lobby").style.display = "none";
     document.getElementById("game").style.display = "block";
+});
+
+connection.on("PlayerDied", deadPlayerId => {
+    if (deadPlayerId === playerId)
+        localPlayerDied = true;
+});
+
+connection.on("GameEnded", () => {
+    ready = false;
+    localPlayerDied = false;
+    document.getElementById("game").style.display = "none";
+    document.getElementById("lobby").style.display = "block";
+    document.getElementById("readyButton").disabled = false;
+    document.getElementById("status").innerText = "Everyone was eliminated. Press Ready to play again.";
 });
 
 const keys = {};
@@ -296,6 +312,7 @@ function drawFrame() {
 
     if (pngFrame) {
         ctx.drawImage(pngFrame, 0, 0, canvas.width, canvas.height);
+        drawDeathOverlay();
         return;
     }
 
@@ -382,6 +399,9 @@ function drawFrame() {
     });
 
     currentFrame.players.forEach(player => {
+        if (player.health <= 0)
+            return;
+
         const position = smoothPosition(player);
 
         ctx.fillStyle = player.skin;
@@ -397,6 +417,31 @@ function drawFrame() {
     });
 
     ctx.restore();
+    drawDeathOverlay();
+}
+
+function drawDeathOverlay() {
+    const me = currentFrame && currentFrame.players.find(player => player.id === playerId);
+    if (!localPlayerDied && (!me || me.health > 0))
+        return;
+
+    const bannerWidth = Math.min(canvas.width - 40, 440);
+    const bannerHeight = 120;
+    const left = (canvas.width - bannerWidth) / 2;
+    const top = (canvas.height - bannerHeight) / 2;
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+    ctx.fillRect(left, top, bannerWidth, bannerHeight);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ff4b4b";
+    ctx.font = "bold 36px Arial";
+    ctx.fillText("YOU DIED", canvas.width / 2, top + 43);
+    ctx.fillStyle = "white";
+    ctx.font = "18px Arial";
+    ctx.fillText("Waiting for the other players...", canvas.width / 2, top + 85);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
 }
 
 // Top-left corner of the visible area, centered on our player

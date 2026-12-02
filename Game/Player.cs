@@ -30,8 +30,8 @@ public class Player
     }
 
     // Game statistics
-    public int Health { get; set; } = 3;
-    public int MaxHealth { get; set; } = 3;
+    public int Health { get; set; } = 1;
+    public int MaxHealth { get; set; } = 1;
     public int Coins
     {
         get => User.Coins;

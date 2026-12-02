@@ -30,13 +30,10 @@ public class GameManager
         if (_gameRunning)
             return false;
 
-        if (!_lobby.IsReady())
+        if (!_lobby.StartGame())
             return false;
 
         var players = _lobby.GetPlayers();
-
-        if (players.Count == 0)
-            return false;
 
         _gameState.InitializeFromLobby(players, _lobby.SelectedMap);
 
@@ -50,6 +47,7 @@ public class GameManager
     public void EndGame()
     {
         _gameRunning = false;
+        _lobby.EndGameState();
     }
 
     public void RestartGame()

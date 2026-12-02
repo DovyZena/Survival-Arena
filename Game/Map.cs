@@ -96,7 +96,12 @@ public class Map
         SpawnEnemies(seconds, playerList);
         foreach (var enemy in enemies)
             enemy.Update(seconds);
-        enemies.RemoveAll(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList));
+        for (var index = enemies.Count - 1; index >= 0; index--)
+        {
+            var enemy = enemies[index];
+            if (enemy.IsDestroyed || HasEnemyCollision(enemy, playerList))
+                enemies.RemoveAt(index);
+        }
 
         SpawnAbilities(seconds);
         ExpireAbilities(seconds);
@@ -164,8 +169,24 @@ public class Map
         var outsideMap = enemy.X + enemy.Width < 0 || enemy.X > Width ||
                          enemy.Y + enemy.Height < 0 || enemy.Y > Height;
         var hitsWall = enemy.Type != "Rocket" && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
-        return outsideMap || hitsWall ||
-               OverlapsPlayer(enemy.X, enemy.Y, enemy.Width, enemy.Height, players);
+        if (outsideMap || hitsWall)
+            return true;
+
+        foreach (var player in players)
+        {
+            if (player.Health <= 0)
+                continue;
+
+            var overlaps = enemy.X < player.X + PlayerSize && player.X < enemy.X + enemy.Width &&
+                           enemy.Y < player.Y + PlayerSize && player.Y < enemy.Y + enemy.Height;
+            if (!overlaps)
+                continue;
+
+            player.TakeDamage(1);
+            return true;
+        }
+
+        return false;
     }
 
     private static bool OverlapsPlayer(float x, float y, float width, float height, IReadOnlyList<Player> players)

@@ -42,8 +42,8 @@ public class GameState
                     VX = 0,
                     VY = 0,
 
-                    Health = 100,
-                    MaxHealth = 100,
+                    Health = 1,
+                    MaxHealth = 1,
                     Score = 0,
                     Speed = 200f
                 };
@@ -92,6 +92,9 @@ public class GameState
 
             if (Players.TryGetValue(pid, out var player))
             {
+                if (player.Health <= 0)
+                    return;
+
                 player.Move(vx, vy);
             }
         }
@@ -164,8 +167,26 @@ public class GameState
         }
     }
 
+    public bool AreAllPlayersDead()
+    {
+        lock (_lock)
+        {
+            if (Players.Count == 0)
+                return true;
+
+            foreach (var player in Players.Values)
+                if (player.Health > 0)
+                    return false;
+
+            return true;
+        }
+    }
+
     private void MovePlayer(Player player, float seconds)
     {
+        if (player.Health <= 0)
+            return;
+
         var deltaX = player.VX * seconds;
         var deltaY = player.VY * seconds;
 

@@ -9,12 +9,18 @@ namespace MyGame;
 public class GameTicker : BackgroundService
 {
     private readonly GameState _state;
+    private readonly Lobby _lobby;
+    private readonly GameManager _manager;
     private readonly IHubContext<MyGame.Hubs.GameHub> _hub;
     private readonly IFrameRenderer _renderer;
+    private readonly HashSet<int> _notifiedDeadPlayers = new();
+    private bool _gameOverCountdownStarted;
 
     public GameTicker(GameState state, IHubContext<MyGame.Hubs.GameHub> hub, IFrameRenderer renderer)
     {
         _state = state;
+        _lobby = Lobby.GetInstance();
+        _manager = GameManager.GetInstance(_lobby, state);
         _hub = hub;
         _renderer = renderer;
     }
@@ -30,9 +36,47 @@ public class GameTicker : BackgroundService
             last = now;
             _state.Tick(delta);
             var snap = _state.GetSnapshot();
+
+            if (!_manager.IsRunning())
+            {
+                _gameOverCountdownStarted = false;
+                _notifiedDeadPlayers.Clear();
+            }
+            else
+            {
+                foreach (var player in snap.Players)
+                {
+                    if (player.Health <= 0 && _notifiedDeadPlayers.Add(player.Id))
+                        await _hub.Clients.All.SendAsync("PlayerDied", player.Id, cancellationToken: stoppingToken);
+                }
+
+                if (!_gameOverCountdownStarted && _state.AreAllPlayersDead())
+                {
+                    _gameOverCountdownStarted = true;
+                    _ = ReturnToLobbyAfterDelayAsync(stoppingToken);
+                }
+            }
+
             var frame = _renderer.RenderFrame(snap, _state.Width, _state.Height);
             await _hub.Clients.All.SendAsync("Frame", frame, cancellationToken: stoppingToken);
             await Task.Delay(33, stoppingToken);
+        }
+    }
+
+    private async Task ReturnToLobbyAfterDelayAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+            if (!_manager.IsRunning() || !_state.AreAllPlayersDead())
+                return;
+
+            _manager.EndGame();
+            await _hub.Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers(), cancellationToken: stoppingToken);
+            await _hub.Clients.All.SendAsync("GameEnded", cancellationToken: stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
         }
     }
 }
