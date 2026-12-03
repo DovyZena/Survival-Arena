@@ -112,21 +112,6 @@ public class Map
             }
 
             enemy.Update(seconds);
-        for (var index = enemies.Count - 1; index >= 0; index--)
-        {
-            var enemy = enemies[index];
-            if (enemy.IsDestroyed || HasEnemyCollision(enemy, playerList))
-                enemies.RemoveAt(index);
-        }
-            if (enemy.IsDestroyed)
-                bombFragments.AddRange(CreateBombFragments(enemy));
-            if (!enemy.IsDestroyed && enemy.SplitsOnWallHit && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height))
-            {
-                splitLasers.AddRange(CreateLaserSplits(enemy, seconds));
-                enemy.Destroy();
-            }
-        }
-
         var removedEnemies = enemies.Where(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList)).ToList();
         foreach (var removedEnemy in removedEnemies)
             rocketSpeedDecorators.Remove(removedEnemy);
