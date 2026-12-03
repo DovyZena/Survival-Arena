@@ -259,25 +259,6 @@ public class Map
     {
         var outsideMap = enemy.X + enemy.Width < 0 || enemy.X > Width ||
                          enemy.Y + enemy.Height < 0 || enemy.Y > Height;
-        var hitsWall = enemy.Type != "Rocket" && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
-        if (outsideMap || hitsWall)
-            return true;
-
-        foreach (var player in players)
-        {
-            if (player.Health <= 0)
-                continue;
-
-            var overlaps = enemy.X < player.X + PlayerSize && player.X < enemy.X + enemy.Width &&
-                           enemy.Y < player.Y + PlayerSize && player.Y < enemy.Y + enemy.Height;
-            if (!overlaps)
-                continue;
-
-            player.TakeDamage(1);
-            return true;
-        }
-
-        return false;
         var hitsWall = enemy.Type is not ("Rocket" or "SpaceRocket") && !enemy.SplitsOnWallHit &&
                        IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
         return outsideMap || hitsWall ||
