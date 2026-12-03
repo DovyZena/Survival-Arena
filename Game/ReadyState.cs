@@ -14,18 +14,33 @@ public sealed class ReadyState : ILobbyState
 
     public void AddUser()
     {
-        _lobby.ReturnToWaitingState();
+        EvaluateReadiness();
     }
 
     public void RemoveUser()
     {
-        _lobby.RefreshState();
+        EvaluateReadiness();
     }
 
-    public void ReadyChanged() => _lobby.RefreshState();
+    public void ReadyChanged() => EvaluateReadiness();
+
+    private void EvaluateReadiness()
+    {
+        if (!_lobby.AreAllPlayersReady())
+            _lobby.ChangeState(new WaitingForPlayersState(_lobby));
+    }
 
     public bool StartGame()
     {
-        return _lobby.TransitionToStarting();
+        if (!_lobby.AreAllPlayersReady())
+        {
+            _lobby.ChangeState(new WaitingForPlayersState(_lobby));
+            return false;
+        }
+
+        _lobby.ChangeState(new StartingState(_lobby));
+        return true;
     }
+
+    public void EndGame() => _lobby.ChangeState(new WaitingForPlayersState(_lobby));
 }

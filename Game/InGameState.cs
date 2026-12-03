@@ -28,4 +28,6 @@ public sealed class InGameState : ILobbyState
     {
         return false;
     }
+
+    public void EndGame() => _lobby.ChangeState(new WaitingForPlayersState(_lobby));
 }

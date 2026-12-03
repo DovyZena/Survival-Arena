@@ -14,18 +14,26 @@ public sealed class WaitingForPlayersState : ILobbyState
 
     public void AddUser()
     {
-        _lobby.RefreshState();
+        EvaluateReadiness();
     }
 
     public void RemoveUser()
     {
-        _lobby.RefreshState();
+        EvaluateReadiness();
     }
 
-    public void ReadyChanged() => _lobby.RefreshState();
+    public void ReadyChanged() => EvaluateReadiness();
+
+    private void EvaluateReadiness()
+    {
+        if (_lobby.AreAllPlayersReady())
+            _lobby.ChangeState(new ReadyState(_lobby));
+    }
 
     public bool StartGame()
     {
         return false;
     }
+
+    public void EndGame() { }
 }

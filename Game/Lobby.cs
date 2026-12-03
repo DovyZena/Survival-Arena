@@ -81,21 +81,11 @@ public class Lobby : GameColleague
 			return state.StartGame();
 	}
 
-	internal void RefreshState()
+	internal bool AreAllPlayersReady()
 	{
 		if (!Monitor.IsEntered(_lock))
 			throw new InvalidOperationException("Lobby lock is required.");
-		if (AreAllPlayersReadyLocked())
-			SetStateLocked(new ReadyState(this));
-		else
-			SetStateLocked(new WaitingForPlayersState(this));
-	}
-
-	internal void ReturnToWaitingState()
-	{
-		if (!Monitor.IsEntered(_lock))
-			throw new InvalidOperationException("Lobby lock is required.");
-		SetStateLocked(new WaitingForPlayersState(this));
+		return AreAllPlayersReadyLocked();
 	}
 
 	private bool AreAllPlayersReadyLocked()
@@ -120,28 +110,11 @@ public class Lobby : GameColleague
 		Console.WriteLine($"Lobby state changed: {previousStateName} -> {state.Name}");
 	}
 
-	internal bool TransitionToStarting()
+	internal void ChangeState(ILobbyState newState)
 	{
 		if (!Monitor.IsEntered(_lock))
 			throw new InvalidOperationException("Lobby lock is required.");
-
-		if (state is not ReadyState || !AreAllPlayersReadyLocked())
-			return false;
-
-		SetStateLocked(new StartingState(this));
-		return true;
-	}
-
-	internal bool StartGameFromState()
-	{
-		if (!Monitor.IsEntered(_lock))
-			throw new InvalidOperationException("Lobby lock is required.");
-
-		if (state is not StartingState || !AreAllPlayersReadyLocked())
-			return false;
-
-		SetStateLocked(new InGameState(this));
-		return true;
+		SetStateLocked(newState);
 	}
 
 	public void EndGameState()
@@ -151,7 +124,7 @@ public class Lobby : GameColleague
 			foreach (var player in players.Values)
 				player.Ready = false;
 
-			SetStateLocked(new WaitingForPlayersState(this));
+			state.EndGame();
 		}
 	}
 

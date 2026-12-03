@@ -9,4 +9,5 @@ public interface ILobbyState
     void RemoveUser();
     void ReadyChanged();
     bool StartGame();
+    void EndGame();
 }
