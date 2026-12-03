@@ -14,7 +14,6 @@ public class Lobby
 
 	private int nextPlayerId = 1;
 	private MapType selectedMap = MapType.Default;
-	private ILobbyState state;
 
 	public int MaxPlayers { get; } = 4;
 
@@ -30,67 +29,7 @@ public class Lobby
 	private Lobby()
 	{
         _shopFacade = new ShopFacade(this);
-		state = new WaitingForPlayersState(this);
     }
-
-	public string StateName { get { lock (_lock) return state.Name; } }
-
-	public bool StartGame() { lock (_lock) return state.StartGame(); }
-
-	public void RefreshState()
-	{
-		lock (_lock) RefreshStateLocked();
-	}
-
-	private void RefreshStateLocked()
-	{
-		if (state is InGameState) return;
-		if (state is StartingState && AreAllPlayersReadyLocked()) return;
-		SetStateLocked(AreAllPlayersReadyLocked()
-			? new ReadyState(this) : new WaitingForPlayersState(this));
-	}
-
-	private void SetStateLocked(ILobbyState newState)
-	{
-		if (state.GetType() == newState.GetType()) return;
-		var previousStateName = state.Name;
-		state = newState;
-		Console.WriteLine($"Lobby state changed: {previousStateName} -> {state.Name}");
-	}
-
-	private bool AreAllPlayersReadyLocked()
-	{
-		if (players.Count == 0) return false;
-		foreach (var player in players.Values)
-			if (!player.Ready) return false;
-		return true;
-	}
-
-	internal bool TransitionToStarting()
-	{
-		if (!Monitor.IsEntered(_lock)) throw new InvalidOperationException("Lobby lock is required.");
-		if (state is not ReadyState) return false;
-		SetStateLocked(new StartingState(this));
-		return true;
-	}
-
-	internal bool StartGameFromState()
-	{
-		if (!Monitor.IsEntered(_lock)) throw new InvalidOperationException("Lobby lock is required.");
-		if (state is not StartingState || !AreAllPlayersReadyLocked()) return false;
-		SetStateLocked(new InGameState(this));
-		return true;
-	}
-
-	public void EndGameState()
-	{
-		lock (_lock)
-		{
-			foreach (var player in players.Values)
-				player.Ready = false;
-			SetStateLocked(new WaitingForPlayersState(this));
-		}
-	}
 
 	public Shop.ShopStatus OpenShop(int playerId) => _shopFacade.GetStatus(playerId);
 
@@ -115,7 +54,7 @@ public class Lobby
 			observers.Remove(observer);
 		}
 	}
-
+ 
 	private async Task NotifyAsync(LobbyChange change)
 	{
 		ILobbyObserver[] current;
@@ -175,7 +114,6 @@ public class Lobby
 				};
 				sessionTokens[id] = sessionToken;
 			}
-			state.AddUser();
 		}
 
 		await NotifyAsync(LobbyChange.PlayerJoined);
@@ -204,7 +142,6 @@ public class Lobby
 				return;
 
 			player.Ready = ready;
-			RefreshStateLocked();
 		}
 
 		await NotifyAsync(LobbyChange.ReadyChanged);
@@ -222,7 +159,6 @@ public class Lobby
 
 			players.Remove(player.Id);
 			sessionTokens.Remove(player.Id);
-			state.RemoveUser();
 		}
 
 		await NotifyAsync(LobbyChange.PlayerLeft);
@@ -248,7 +184,8 @@ public class Lobby
 	{
 		lock (_lock)
 		{
-			return AreAllPlayersReadyLocked();
+			return players.Count > 0 &&
+				   players.Values.All(p => p.Ready);
 		}
 	}
 
@@ -291,7 +228,6 @@ public class Lobby
 			sessionTokens.Clear();
 			nextPlayerId = 1;
 			selectedMap = MapType.Default;
-			SetStateLocked(new WaitingForPlayersState(this));
 		}
 	}
 }

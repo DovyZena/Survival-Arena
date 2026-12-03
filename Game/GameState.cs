@@ -11,13 +11,15 @@ public class GameState
     public int Height { get; } = 1800;
 
     public Map? Map { get; private set; }
+    public PlayerGroup? Team { get; private set; }
 
-    public void InitializeFromLobby(List<Player> lobbyPlayers, MapType mapType)
+    public void InitializeFromLobby(List<Player> lobbyPlayers, MapType mapType, GameMode gameMode = GameMode.FreeForAll)
     {
         lock (_lock)
         {
             Players.Clear();
             ConnToPlayer.Clear();
+            Team = gameMode == GameMode.Team ? new PlayerGroup() : null;
 
             IMapBuilder mapBuilder = mapType switch
             {
@@ -50,6 +52,7 @@ public class GameState
 
                 Players[player.Id] = player;
                 ConnToPlayer[player.ConnectionId] = player.Id;
+                Team?.Add(player);
             }
         }
     }
@@ -78,6 +81,8 @@ public class GameState
             if (ConnToPlayer.TryGetValue(connectionId, out var pid))
             {
                 ConnToPlayer.Remove(connectionId);
+                if (Players.TryGetValue(pid, out var player))
+                    Team?.Remove(player);
                 Players.Remove(pid);
             }
         }

@@ -6,7 +6,16 @@
 let playerId = 0;
 let joined = false;
 let ready = false;
+let gameStarting = false;
+let gameStartingSeconds = null;
 let localPlayerDied = false;
+
+function showGameStartingStatus() {
+    const message = gameStartingSeconds === null
+        ? "All players are ready. Game is starting..."
+        : `All players are ready. Game starting in ${gameStartingSeconds}...`;
+    document.getElementById("status").innerText = message;
+}
 function getSessionToken() {
     let token = sessionStorage.getItem("survivalArenaSessionToken");
     if (!token) {
@@ -21,8 +30,10 @@ function showJoinedLobby(name, resumed = false) {
     document.getElementById("nameInput").disabled = true;
     document.getElementById("joinButton").disabled = true;
     document.getElementById("readyButton").disabled = false;
+    document.getElementById("readyButton").textContent = "Ready";
     document.getElementById("shopButton").disabled = false;
     document.getElementById("mapChoice").disabled = false;
+    document.getElementById("gameModeChoice").disabled = false;
     document.getElementById("status").innerText = resumed
         ? "Returned to lobby. Press Ready when you are ready."
         : "Joined lobby. Press Ready.";
@@ -39,11 +50,16 @@ connection.start()
         const savedName = sessionStorage.getItem("survivalArenaPlayerName");
         if (savedName) {
             const id = await connection.invoke("Join", getSessionToken());
-            if (!id) throw new Error("Could not rejoin the lobby.");
+            if (!id) {
+                document.getElementById("status").innerText =
+                    "Game is starting or in progress. You can join after it ends.";
+                return;
+            }
             playerId = id;
             joined = true;
             await connection.invoke("SetName", savedName);
             await loadMapChoice();
+            await loadGameModeChoice();
             showJoinedLobby(savedName, true);
         }
 
@@ -65,13 +81,18 @@ document.getElementById("joinButton").addEventListener("click", () => {
 
     connection.invoke("Join", token)
         .then(async id => {
-            if (!id) throw new Error("Could not join the lobby.");
+            if (!id) {
+                document.getElementById("status").innerText =
+                    "The lobby is locked because the game is starting. You can join after it ends.";
+                return;
+            }
 
             playerId = id;
             joined = true;
 
             await connection.invoke("SetName", name);
             await loadMapChoice();
+            await loadGameModeChoice();
             showJoinedLobby(name);
         })
         .catch(console.error);
@@ -80,6 +101,11 @@ document.getElementById("joinButton").addEventListener("click", () => {
 async function loadMapChoice() {
     const mapChoice = await connection.invoke("GetMapChoice");
     document.getElementById("mapChoice").value = mapChoice;
+}
+
+async function loadGameModeChoice() {
+    const gameMode = await connection.invoke("GetGameModeChoice");
+    document.getElementById("gameModeChoice").value = gameMode;
 }
 
 connection.on("LobbyPlayers", players => {
@@ -110,6 +136,10 @@ connection.on("MapChoiceChanged", mapChoice => {
     document.getElementById("mapChoice").value = mapChoice;
 });
 
+connection.on("GameModeChoiceChanged", gameMode => {
+    document.getElementById("gameModeChoice").value = gameMode;
+});
+
 document.getElementById("mapChoice").addEventListener("change", event => {
     if (!joined) return;
 
@@ -124,6 +154,20 @@ document.getElementById("mapChoice").addEventListener("change", event => {
         });
 });
 
+document.getElementById("gameModeChoice").addEventListener("change", event => {
+    if (!joined) return;
+
+    connection.invoke("SetGameModeChoice", event.target.value)
+        .then(async accepted => {
+            if (!accepted)
+                await loadGameModeChoice();
+        })
+        .catch(async error => {
+            console.error(error);
+            await loadGameModeChoice();
+        });
+});
+
 document.getElementById("shopButton").addEventListener("click", async () => {
     if (!joined) return;
 
@@ -131,6 +175,7 @@ document.getElementById("shopButton").addEventListener("click", async () => {
         await connection.invoke("SetReady", false);
         ready = false;
         document.getElementById("readyButton").disabled = false;
+        document.getElementById("readyButton").textContent = "Ready";
         document.getElementById("status").innerText = "Unready. You can ready up again from the lobby.";
         window.location.assign("/shop.html");
     } catch (error) {
@@ -142,15 +187,22 @@ document.getElementById("readyButton").addEventListener("click", () => {
     if (!joined)
         return;
 
-    connection.invoke("SetReady", true)
-        .then(() => {
+    const newReadyState = !ready;
 
-            ready = true;
+    connection.invoke("SetReady", newReadyState)
+        .then(accepted => {
+            if (!accepted)
+                return;
 
-            document.getElementById("readyButton").disabled = true;
-
-            document.getElementById("status").innerText =
-                "Ready. Waiting for other players...";
+            ready = newReadyState;
+            document.getElementById("readyButton").textContent = ready ? "Unready" : "Ready";
+            if (ready && gameStarting) {
+                showGameStartingStatus();
+            } else {
+                document.getElementById("status").innerText = ready
+                    ? "Ready. Waiting for other players..."
+                    : "Not ready. Waiting for players to get ready.";
+            }
 
         })
         .catch(console.error);
@@ -160,9 +212,44 @@ connection.on("GameStarted", () => {
 
     console.log("Game started!");
 
+    if (!joined) {
+        document.getElementById("status").innerText =
+            "A game has started. You can join after it ends.";
+        return;
+    }
+
+    gameStarting = false;
+    gameStartingSeconds = null;
     localPlayerDied = false;
     document.getElementById("lobby").style.display = "none";
     document.getElementById("game").style.display = "block";
+});
+
+connection.on("GameStarting", () => {
+    if (!joined) {
+        document.getElementById("status").innerText =
+            "A game is starting. You can join after it ends.";
+        return;
+    }
+
+    gameStarting = true;
+    gameStartingSeconds = 5;
+    showGameStartingStatus();
+});
+
+connection.on("GameStartingCountdown", secondsRemaining => {
+    if (!joined)
+        return;
+
+    gameStarting = true;
+    gameStartingSeconds = secondsRemaining;
+    showGameStartingStatus();
+});
+
+connection.on("GameStartCancelled", () => {
+    gameStarting = false;
+    gameStartingSeconds = null;
+    document.getElementById("status").innerText = "Waiting for all players to ready up.";
 });
 
 connection.on("PlayerDied", deadPlayerId => {
@@ -172,10 +259,13 @@ connection.on("PlayerDied", deadPlayerId => {
 
 connection.on("GameEnded", () => {
     ready = false;
+    gameStarting = false;
+    gameStartingSeconds = null;
     localPlayerDied = false;
     document.getElementById("game").style.display = "none";
     document.getElementById("lobby").style.display = "block";
     document.getElementById("readyButton").disabled = false;
+    document.getElementById("readyButton").textContent = "Ready";
     document.getElementById("status").innerText = "Everyone was eliminated. Press Ready to play again.";
 });
 
@@ -271,6 +361,9 @@ connection.on("Frame", base64 => {
     previousFrameTime = currentFrameTime;
     currentFrame = frame;
     currentFrameTime = performance.now();
+    const localPlayer = frame.players.find(player => player.id === playerId);
+    if (localPlayer)
+        document.getElementById("healthValue").innerText = localPlayer.health;
     pngFrame = null;
 });
 

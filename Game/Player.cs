@@ -2,8 +2,9 @@ using MyGame.Abilities;
 
 namespace MyGame;
 
-public class Player
+public class Player : PlayerComponent
 {
+    internal PlayerGroup? SharedHealthGroup { get; set; }
     public User User { get; set; } = new();
 
     // Player / Lobby information
@@ -59,11 +60,35 @@ public class Player
         MovementStrategy.Move(this, X, Y);
     }
 
-    public void TakeDamage(int amount)
+    public override int GetHealth() => SharedHealthGroup?.Health ?? Health;
+
+    public override bool IsAlive() => GetHealth() > 0;
+
+    public override void TakeDamage(int amount)
     {
+        if (SharedHealthGroup != null)
+        {
+            SharedHealthGroup.ApplyDamage(this, amount);
+            return;
+        }
+
+        ApplyDamageLocally(amount);
+    }
+
+    internal void ApplyDamageLocally(int amount)
+    {
+        if (amount <= 0 || !IsAlive())
+            return;
+
         if (ShieldHits > 0)
         {
             ShieldHits--;
+            return;
+        }
+
+        if (SharedHealthGroup != null)
+        {
+            SharedHealthGroup.ApplyDamage(this, amount);
             return;
         }
 

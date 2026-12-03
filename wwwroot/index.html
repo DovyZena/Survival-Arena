@@ -33,6 +33,14 @@
             </select>
         </div>
 
+        <div id="gameModePicker">
+            <label for="gameModeChoice">Choose game mode for the next game:</label>
+            <select id="gameModeChoice" disabled>
+                <option value="FreeForAll">Free for all</option>
+                <option value="Team">Team (shared health)</option>
+            </select>
+        </div>
+
         <h3>Players</h3>
 
         <div id="players"></div>
@@ -50,11 +58,17 @@
 
         <h1>Survival Arena</h1>
 
-        <canvas
-            id="gameFrame"
-            width="800"
-            height="600"
-        ></canvas>
+        <div id="gameLayout">
+            <canvas
+                id="gameFrame"
+                width="800"
+                height="600"
+            ></canvas>
+            <aside id="healthHud" aria-live="polite">
+                <div>Health:</div>
+                <div id="healthValue">1</div>
+            </aside>
+        </div>
 
     </div>
 

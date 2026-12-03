@@ -5,7 +5,7 @@ namespace MyGame.Events;
 
 public class GameStarter : ILobbyObserver
 {
-	private static readonly TimeSpan ReadyCountdown = TimeSpan.FromSeconds(5);
+	private const int ReadyCountdownSeconds = 5;
 	private readonly object _countdownLock = new();
 	private readonly Lobby _lobby;
 	private readonly GameManager _manager;
@@ -19,32 +19,50 @@ public class GameStarter : ILobbyObserver
 		_hub = hub;
 	}
 
-	public Task OnLobbyChangedAsync(LobbyChange change, IReadOnlyList<Player> players)
+	public async Task OnLobbyChangedAsync(LobbyChange change, IReadOnlyList<Player> players)
 	{
+		CancellationTokenSource? startedCountdown = null;
+		var cancelledCountdown = false;
+
 		lock (_countdownLock)
 		{
 			if (!_lobby.IsReady() || _lobby.StateName != nameof(ReadyState))
 			{
-				_countdown?.Cancel();
-				_countdown = null;
-				return Task.CompletedTask;
+				if (_countdown != null)
+				{
+					_countdown.Cancel();
+					_countdown = null;
+					cancelledCountdown = true;
+				}
 			}
-
-			if (_countdown != null)
-				return Task.CompletedTask;
-
-			_countdown = new CancellationTokenSource();
-			_ = StartAfterCountdownAsync(_countdown);
+			else if (_countdown == null)
+			{
+				_countdown = new CancellationTokenSource();
+				startedCountdown = _countdown;
+			}
 		}
 
-		return Task.CompletedTask;
+		if (startedCountdown != null)
+		{
+			await _hub.Clients.All.SendAsync("GameStarting");
+			_ = StartAfterCountdownAsync(startedCountdown);
+		}
+		else if (cancelledCountdown)
+			await _hub.Clients.All.SendAsync("GameStartCancelled");
 	}
 
 	private async Task StartAfterCountdownAsync(CancellationTokenSource countdown)
 	{
 		try
 		{
-			await Task.Delay(ReadyCountdown, countdown.Token);
+			for (var secondsRemaining = ReadyCountdownSeconds; secondsRemaining > 0; secondsRemaining--)
+			{
+				await _hub.Clients.All.SendAsync(
+					"GameStartingCountdown",
+					secondsRemaining,
+					cancellationToken: countdown.Token);
+				await Task.Delay(TimeSpan.FromSeconds(1), countdown.Token);
+			}
 
 			lock (_countdownLock)
 			{

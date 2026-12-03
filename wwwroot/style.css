@@ -13,6 +13,28 @@
     display: none;
 }
 
+#gameLayout {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 20px;
+}
+
+#healthHud {
+    min-width: 90px;
+    padding: 12px;
+    border: 1px solid #ccc;
+    font-size: 20px;
+    font-weight: bold;
+    text-align: center;
+}
+
+#healthValue {
+    margin-top: 6px;
+    color: red;
+    font-size: 32px;
+}
+
 input {
     padding: 8px;
     font-size: 16px;
@@ -28,13 +50,15 @@ button {
     margin: 20px 0;
 }
 
-#mapPicker {
+#mapPicker,
+#gameModePicker {
     margin: 20px 0;
     padding: 12px;
     border: 1px solid #ccc;
 }
 
-#mapChoice {
+#mapChoice,
+#gameModeChoice {
     margin-left: 8px;
     padding: 8px;
     font-size: 16px;

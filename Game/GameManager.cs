@@ -35,7 +35,7 @@ public class GameManager
 
         var players = _lobby.GetPlayers();
 
-        _gameState.InitializeFromLobby(players, _lobby.SelectedMap);
+        _gameState.InitializeFromLobby(players, _lobby.SelectedMap, _lobby.SelectedGameMode);
 
         CreateMap();
 
@@ -57,7 +57,7 @@ public class GameManager
 
         var players = _lobby.GetPlayers();
 
-        _gameState.InitializeFromLobby(players, _lobby.SelectedMap);
+        _gameState.InitializeFromLobby(players, _lobby.SelectedMap, _lobby.SelectedGameMode);
 
         CreateMap();
     }
