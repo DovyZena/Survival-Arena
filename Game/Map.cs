@@ -98,7 +98,7 @@ public class Map
         SpawnEnemies(seconds, playerList);
         var splitLasers = new List<Enemy>();
         var bombFragments = new List<Enemy>();
-        foreach (var enemy in enemies)
+        foreach (var enemy in enemies.ToArray())
         {
             if (rocketSpeedDecorators.TryGetValue(enemy, out var speedBoost))
             {
@@ -114,6 +114,7 @@ public class Map
             enemy.Update(seconds);
             if (enemy.IsDestroyed)
                 bombFragments.AddRange(CreateBombFragments(enemy));
+
             if (!enemy.IsDestroyed && enemy.SplitsOnWallHit && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height))
             {
                 splitLasers.AddRange(CreateLaserSplits(enemy, seconds));
@@ -121,10 +122,16 @@ public class Map
             }
         }
 
-        var removedEnemies = enemies.Where(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList)).ToList();
-        foreach (var removedEnemy in removedEnemies)
-            rocketSpeedDecorators.Remove(removedEnemy);
-        enemies.RemoveAll(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList));
+        for (var index = enemies.Count - 1; index >= 0; index--)
+        {
+            var enemy = enemies[index];
+            if (!enemy.IsDestroyed && !HasEnemyCollision(enemy, playerList))
+                continue;
+
+            rocketSpeedDecorators.Remove(enemy);
+            enemies.RemoveAt(index);
+        }
+
         enemies.AddRange(splitLasers.Where(clone => !IntersectsWall(clone.X, clone.Y, clone.Width, clone.Height)));
         enemies.AddRange(bombFragments.Where(fragment => !IntersectsWall(fragment.X, fragment.Y, fragment.Width, fragment.Height)));
 
