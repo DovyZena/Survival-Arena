@@ -11,15 +11,13 @@ public class GameState
     public int Height { get; } = 1800;
 
     public Map? Map { get; private set; }
-    public PlayerGroup? Team { get; private set; }
 
-    public void InitializeFromLobby(List<Player> lobbyPlayers, MapType mapType, GameMode gameMode = GameMode.FreeForAll)
+    public void InitializeFromLobby(List<Player> lobbyPlayers, MapType mapType)
     {
         lock (_lock)
         {
             Players.Clear();
             ConnToPlayer.Clear();
-            Team = gameMode == GameMode.Team ? new PlayerGroup() : null;
 
             IMapBuilder mapBuilder = mapType switch
             {
@@ -44,15 +42,14 @@ public class GameState
                     VX = 0,
                     VY = 0,
 
-                    Health = 1,
-                    MaxHealth = 1,
+                    Health = 100,
+                    MaxHealth = 100,
                     Score = 0,
                     Speed = 200f
                 };
 
                 Players[player.Id] = player;
                 ConnToPlayer[player.ConnectionId] = player.Id;
-                Team?.Add(player);
             }
         }
     }
@@ -81,8 +78,6 @@ public class GameState
             if (ConnToPlayer.TryGetValue(connectionId, out var pid))
             {
                 ConnToPlayer.Remove(connectionId);
-                if (Players.TryGetValue(pid, out var player))
-                    Team?.Remove(player);
                 Players.Remove(pid);
             }
         }
@@ -97,9 +92,6 @@ public class GameState
 
             if (Players.TryGetValue(pid, out var player))
             {
-                if (player.Health <= 0)
-                    return;
-
                 player.Move(vx, vy);
             }
         }
@@ -178,26 +170,8 @@ public class GameState
         }
     }
 
-    public bool AreAllPlayersDead()
-    {
-        lock (_lock)
-        {
-            if (Players.Count == 0)
-                return true;
-
-            foreach (var player in Players.Values)
-                if (player.Health > 0)
-                    return false;
-
-            return true;
-        }
-    }
-
     private void MovePlayer(Player player, float seconds)
     {
-        if (player.Health <= 0)
-            return;
-
         var deltaX = player.VX * seconds;
         var deltaY = player.VY * seconds;
 
