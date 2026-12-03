@@ -1,7 +1,8 @@
 public class SpaceBomb : Enemy
 {
-    double radius;
+    readonly double radius;
     public double TimeRemaining { get; private set; }
+    public bool CanSpawnCopiesOnExplosion { get; set; } = true;
 
     public SpaceBomb(int x, int y, int speed, double radius, double time) : base(x, y, speed)
     {
@@ -16,5 +17,14 @@ public class SpaceBomb : Enemy
         TimeRemaining -= seconds;
         if (TimeRemaining <= 0)
             Destroy();
+    }
+
+    public void ResetFuse(double time) => TimeRemaining = time;
+
+    public override SpaceBomb Clone()
+    {
+        var clone = (SpaceBomb)MemberwiseClone();
+        LogClone("Shallow", clone);
+        return clone;
     }
 }

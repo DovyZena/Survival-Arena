@@ -9,6 +9,20 @@ public class EnemySpeedDecorator : BaseEnemyDecorator
 
     public override void increaseSpeed()
     {
-        //Bonus speed logic
+        for (var i = 0; i < AdditionalSpeedIncreases; i++)
+        {
+            enemy.increaseSpeed();
+
+            if (enemy is EnemySpeedDecorator)
+            {
+                var previousSpeed = Speed;
+                Speed++;
+                Console.WriteLine($"[Decorator] {GetType().Name} increased speed {previousSpeed} -> {Speed}");
+            }
+            else
+            {
+                Console.WriteLine($"[Decorator] {GetType().Name} increased speed {Speed - 1} -> {Speed}");
+            }
+        }
     }
 }

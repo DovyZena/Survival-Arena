@@ -12,8 +12,9 @@ public class Map
     private readonly List<Ability> abilities = new();
     private readonly List<Wall> walls = new();
     private readonly List<Enemy> enemies = new();
+    private readonly Dictionary<Enemy, (IEnemy Decorator, float Timer)> rocketSpeedDecorators = new();
     private readonly Random random = new();
-    private readonly DefaultEnemyFactory enemyFactory = EnemyFactory.CreateDefaultEnemy();
+    private readonly bool useSpaceEnemies;
 
     private float abilitySpawnTimer;
 
@@ -24,14 +25,15 @@ public class Map
     public IReadOnlyList<Ability> Abilities => abilities;
     public IReadOnlyList<Wall> Walls => walls;
     public IReadOnlyList<Enemy> Enemies => enemies;
-    public float EnemySpawnInterval { get; set; } = 3f;
+    public float EnemySpawnInterval { get; set; } = 1.8f;
     private float enemySpawnTimer;
     private int enemySpawnIndex;
 
-    public Map(int width, int height)
+    public Map(int width, int height, bool useSpaceEnemies = false)
     {
         Width = width;
         Height = height;
+        this.useSpaceEnemies = useSpaceEnemies;
     }
 
     public void AddWall(Wall wall)
@@ -94,9 +96,37 @@ public class Map
         }
 
         SpawnEnemies(seconds, playerList);
+        var splitLasers = new List<Enemy>();
+        var bombFragments = new List<Enemy>();
         foreach (var enemy in enemies)
+        {
+            if (rocketSpeedDecorators.TryGetValue(enemy, out var speedBoost))
+            {
+                var timer = speedBoost.Timer + seconds;
+                while (timer >= 1f)
+                {
+                    speedBoost.Decorator.increaseSpeed();
+                    timer -= 1f;
+                }
+                rocketSpeedDecorators[enemy] = (speedBoost.Decorator, timer);
+            }
+
             enemy.Update(seconds);
+            if (enemy.IsDestroyed)
+                bombFragments.AddRange(CreateBombFragments(enemy));
+            if (!enemy.IsDestroyed && enemy.SplitsOnWallHit && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height))
+            {
+                splitLasers.AddRange(CreateLaserSplits(enemy, seconds));
+                enemy.Destroy();
+            }
+        }
+
+        var removedEnemies = enemies.Where(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList)).ToList();
+        foreach (var removedEnemy in removedEnemies)
+            rocketSpeedDecorators.Remove(removedEnemy);
         enemies.RemoveAll(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList));
+        enemies.AddRange(splitLasers.Where(clone => !IntersectsWall(clone.X, clone.Y, clone.Width, clone.Height)));
+        enemies.AddRange(bombFragments.Where(fragment => !IntersectsWall(fragment.X, fragment.Y, fragment.Width, fragment.Height)));
 
         SpawnAbilities(seconds);
         ExpireAbilities(seconds);
@@ -151,19 +181,95 @@ public class Map
                 return;
         }
 
-        var enemy = enemyFactory.CreateEnemy(type, x, y, type == "Bomb" ? 0 : speed,
-            type == "Bomb" ? 18 : type == "Lazer" ? 8 : 28,
-            type == "Bomb" ? 6 : type == "Lazer" ? 48 : 32);
-        if (enemy.Type == "Rocket")
+        var enemySpeed = type == "Bomb" ? 0 : speed;
+        var param1 = type == "Bomb" ? 18 : type == "Lazer" ? 8 : 28;
+        var param2 = type == "Bomb" ? 6 : type == "Lazer" ? 48 : 32;
+        EnemyFactory factory = useSpaceEnemies
+            ? new SpaceEnemyFactory()
+            : new DefaultEnemyFactory();
+        Enemy enemy = type switch
+        {
+            "Bomb" => factory.CreateBomb(x, y, enemySpeed, param1, param2),
+            "Rocket" => factory.CreateRocket(x, y, enemySpeed, param1, param2),
+            "Lazer" => factory.CreateLazer(x, y, enemySpeed, param1, param2),
+            _ => throw new ArgumentException($"Unknown enemy type: {type}", nameof(type))
+        };
+        if (useSpaceEnemies)
+            enemy.Color = "purple";
+        if (enemy.Type is "Rocket" or "SpaceRocket")
+        {
             enemy.HorizontalDirection = horizontalDirection;
+            IEnemy decorator = enemy;
+            for (var layer = 0; layer < 3; layer++)
+                decorator = new EnemySpeedDecorator(decorator);
+            rocketSpeedDecorators[enemy] = (decorator, 0f);
+            Console.WriteLine($"[Decorator] Attached 3 speed decorator layers to {enemy.Type} (initial speed {enemy.Speed})");
+        }
+        if (enemy.Type == "Lazer")
+            enemy.SplitsOnWallHit = true;
         enemies.Add(enemy);
+    }
+
+    private static IEnumerable<Enemy> CreateLaserSplits(Enemy laser, float seconds)
+    {
+        var horizontalDirection = laser.HorizontalDirection == 0 ? 1 : laser.HorizontalDirection;
+        foreach (var spread in new[] { -0.5f, 0f, 0.5f })
+        {
+            var clone = laser.Clone();
+            clone.X = laser.X;
+            clone.Y = laser.Y;
+            clone.VerticalDirection = -1f;
+            clone.HorizontalDirection = horizontalDirection * spread;
+            clone.SplitsOnWallHit = false;
+            clone.Move(seconds);
+            yield return clone;
+        }
+    }
+
+    private static IEnumerable<Enemy> CreateBombFragments(Enemy enemy)
+    {
+        const float offset = 100f;
+        const double fragmentFuse = 1.5;
+        var offsets = new[]
+        {
+            (X: 0f, Y: -offset),
+            (X: offset, Y: 0f),
+            (X: 0f, Y: offset),
+            (X: -offset, Y: 0f)
+        };
+
+        if (enemy is Bomb bomb && bomb.CanSpawnCopiesOnExplosion)
+        {
+            foreach (var offsetPosition in offsets)
+            {
+                var fragment = bomb.Clone();
+                fragment.X += offsetPosition.X;
+                fragment.Y += offsetPosition.Y;
+                fragment.ResetFuse(fragmentFuse);
+                fragment.CanSpawnCopiesOnExplosion = false;
+                yield return fragment;
+            }
+        }
+        else if (enemy is SpaceBomb spaceBomb && spaceBomb.CanSpawnCopiesOnExplosion)
+        {
+            foreach (var offsetPosition in offsets)
+            {
+                var fragment = spaceBomb.Clone();
+                fragment.X += offsetPosition.X;
+                fragment.Y += offsetPosition.Y;
+                fragment.ResetFuse(fragmentFuse);
+                fragment.CanSpawnCopiesOnExplosion = false;
+                yield return fragment;
+            }
+        }
     }
 
     private bool HasEnemyCollision(Enemy enemy, IReadOnlyList<Player> players)
     {
         var outsideMap = enemy.X + enemy.Width < 0 || enemy.X > Width ||
                          enemy.Y + enemy.Height < 0 || enemy.Y > Height;
-        var hitsWall = enemy.Type != "Rocket" && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
+        var hitsWall = enemy.Type is not ("Rocket" or "SpaceRocket") && !enemy.SplitsOnWallHit &&
+                       IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
         return outsideMap || hitsWall ||
                OverlapsPlayer(enemy.X, enemy.Y, enemy.Width, enemy.Height, players);
     }
