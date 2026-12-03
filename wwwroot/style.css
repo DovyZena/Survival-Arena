@@ -13,6 +13,63 @@
     display: none;
 }
 
+#gameLayout {
+    position: relative;
+}
+
+#gameTimer {
+    width: fit-content;
+    margin: 0 auto 12px;
+    padding: 8px 18px;
+    border: 1px solid #ccc;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+#gameCanvasWrap {
+    position: relative;
+    width: 800px;
+    height: 600px;
+    margin: 0 auto;
+    line-height: 0;
+}
+
+#gameFrame {
+    display: block;
+}
+
+#scoreboardOkButton {
+    position: absolute;
+    z-index: 2;
+    top: 57%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    line-height: normal;
+}
+
+#lastGameStats {
+    text-align: left;
+}
+
+#healthHud {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 422px);
+    min-width: 90px;
+    padding: 12px;
+    border: 1px solid #ccc;
+    font-size: 20px;
+    font-weight: bold;
+    text-align: center;
+}
+
+#healthValue {
+    margin-top: 6px;
+    color: red;
+    font-size: 32px;
+}
+
 input {
     padding: 8px;
     font-size: 16px;
@@ -28,13 +85,15 @@ button {
     margin: 20px 0;
 }
 
-#mapPicker {
+#mapPicker,
+#gameModePicker {
     margin: 20px 0;
     padding: 12px;
     border: 1px solid #ccc;
 }
 
-#mapChoice {
+#mapChoice,
+#gameModeChoice {
     margin-left: 8px;
     padding: 8px;
     font-size: 16px;
