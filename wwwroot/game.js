@@ -6,44 +6,6 @@
 let playerId = 0;
 let joined = false;
 let ready = false;
-let gameStarting = false;
-let gameStartingSeconds = null;
-let localPlayerDied = false;
-let localSurvivalTimeSeconds = null;
-let gameHasEnded = false;
-
-function formatSurvivalTime(seconds) {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
-}
-
-function renderPreviousGameStats(players) {
-    const container = document.getElementById("lastGameStats");
-    const rankedPlayers = [...players]
-        .filter(player => player.previousSurvivalTimeSeconds > 0)
-        .sort((a, b) => b.previousSurvivalTimeSeconds - a.previousSurvivalTimeSeconds);
-
-    container.innerHTML = "";
-    if (rankedPlayers.length === 0) {
-        container.textContent = "No completed game stats yet.";
-        return;
-    }
-
-    rankedPlayers.forEach((player, index) => {
-        const row = document.createElement("div");
-        row.className = "player";
-        row.textContent = `${index + 1}. ${player.name} — ${formatSurvivalTime(player.previousSurvivalTimeSeconds)}`;
-        container.appendChild(row);
-    });
-}
-
-function showGameStartingStatus() {
-    const message = gameStartingSeconds === null
-        ? "All players are ready. Game is starting..."
-        : `All players are ready. Game starting in ${gameStartingSeconds}...`;
-    document.getElementById("status").innerText = message;
-}
 function getSessionToken() {
     let token = sessionStorage.getItem("survivalArenaSessionToken");
     if (!token) {
@@ -58,10 +20,8 @@ function showJoinedLobby(name, resumed = false) {
     document.getElementById("nameInput").disabled = true;
     document.getElementById("joinButton").disabled = true;
     document.getElementById("readyButton").disabled = false;
-    document.getElementById("readyButton").textContent = "Ready";
     document.getElementById("shopButton").disabled = false;
     document.getElementById("mapChoice").disabled = false;
-    document.getElementById("gameModeChoice").disabled = false;
     document.getElementById("status").innerText = resumed
         ? "Returned to lobby. Press Ready when you are ready."
         : "Joined lobby. Press Ready.";
@@ -78,16 +38,11 @@ connection.start()
         const savedName = sessionStorage.getItem("survivalArenaPlayerName");
         if (savedName) {
             const id = await connection.invoke("Join", getSessionToken());
-            if (!id) {
-                document.getElementById("status").innerText =
-                    "Game is starting or in progress. You can join after it ends.";
-                return;
-            }
+            if (!id) throw new Error("Could not rejoin the lobby.");
             playerId = id;
             joined = true;
             await connection.invoke("SetName", savedName);
             await loadMapChoice();
-            await loadGameModeChoice();
             showJoinedLobby(savedName, true);
         }
 
@@ -109,18 +64,13 @@ document.getElementById("joinButton").addEventListener("click", () => {
 
     connection.invoke("Join", token)
         .then(async id => {
-            if (!id) {
-                document.getElementById("status").innerText =
-                    "The lobby is locked because the game is starting. You can join after it ends.";
-                return;
-            }
+            if (!id) throw new Error("Could not join the lobby.");
 
             playerId = id;
             joined = true;
 
             await connection.invoke("SetName", name);
             await loadMapChoice();
-            await loadGameModeChoice();
             showJoinedLobby(name);
         })
         .catch(console.error);
@@ -129,11 +79,6 @@ document.getElementById("joinButton").addEventListener("click", () => {
 async function loadMapChoice() {
     const mapChoice = await connection.invoke("GetMapChoice");
     document.getElementById("mapChoice").value = mapChoice;
-}
-
-async function loadGameModeChoice() {
-    const gameMode = await connection.invoke("GetGameModeChoice");
-    document.getElementById("gameModeChoice").value = gameMode;
 }
 
 connection.on("LobbyPlayers", players => {
@@ -158,16 +103,10 @@ connection.on("LobbyPlayers", players => {
 
     });
 
-    renderPreviousGameStats(players);
-
 });
 
 connection.on("MapChoiceChanged", mapChoice => {
     document.getElementById("mapChoice").value = mapChoice;
-});
-
-connection.on("GameModeChoiceChanged", gameMode => {
-    document.getElementById("gameModeChoice").value = gameMode;
 });
 
 document.getElementById("mapChoice").addEventListener("change", event => {
@@ -184,20 +123,6 @@ document.getElementById("mapChoice").addEventListener("change", event => {
         });
 });
 
-document.getElementById("gameModeChoice").addEventListener("change", event => {
-    if (!joined) return;
-
-    connection.invoke("SetGameModeChoice", event.target.value)
-        .then(async accepted => {
-            if (!accepted)
-                await loadGameModeChoice();
-        })
-        .catch(async error => {
-            console.error(error);
-            await loadGameModeChoice();
-        });
-});
-
 document.getElementById("shopButton").addEventListener("click", async () => {
     if (!joined) return;
 
@@ -205,7 +130,6 @@ document.getElementById("shopButton").addEventListener("click", async () => {
         await connection.invoke("SetReady", false);
         ready = false;
         document.getElementById("readyButton").disabled = false;
-        document.getElementById("readyButton").textContent = "Ready";
         document.getElementById("status").innerText = "Unready. You can ready up again from the lobby.";
         window.location.assign("/shop.html");
     } catch (error) {
@@ -217,22 +141,15 @@ document.getElementById("readyButton").addEventListener("click", () => {
     if (!joined)
         return;
 
-    const newReadyState = !ready;
+    connection.invoke("SetReady", true)
+        .then(() => {
 
-    connection.invoke("SetReady", newReadyState)
-        .then(accepted => {
-            if (!accepted)
-                return;
+            ready = true;
 
-            ready = newReadyState;
-            document.getElementById("readyButton").textContent = ready ? "Unready" : "Ready";
-            if (ready && gameStarting) {
-                showGameStartingStatus();
-            } else {
-                document.getElementById("status").innerText = ready
-                    ? "Ready. Waiting for other players..."
-                    : "Not ready. Waiting for players to get ready.";
-            }
+            document.getElementById("readyButton").disabled = true;
+
+            document.getElementById("status").innerText =
+                "Ready. Waiting for other players...";
 
         })
         .catch(console.error);
@@ -242,91 +159,8 @@ connection.on("GameStarted", () => {
 
     console.log("Game started!");
 
-    if (!joined) {
-        document.getElementById("status").innerText =
-            "A game has started. You can join after it ends.";
-        return;
-    }
-
-    gameStarting = false;
-    gameStartingSeconds = null;
-    localPlayerDied = false;
-    localSurvivalTimeSeconds = null;
-    gameHasEnded = false;
-    document.getElementById("scoreboardOkButton").hidden = true;
     document.getElementById("lobby").style.display = "none";
     document.getElementById("game").style.display = "block";
-});
-
-connection.on("GameStarting", () => {
-    if (!joined) {
-        document.getElementById("status").innerText =
-            "A game is starting. You can join after it ends.";
-        return;
-    }
-
-    gameStarting = true;
-    gameStartingSeconds = 5;
-    showGameStartingStatus();
-});
-
-connection.on("GameStartingCountdown", secondsRemaining => {
-    if (!joined)
-        return;
-
-    gameStarting = true;
-    gameStartingSeconds = secondsRemaining;
-    showGameStartingStatus();
-});
-
-connection.on("GameStartCancelled", () => {
-    gameStarting = false;
-    gameStartingSeconds = null;
-    document.getElementById("status").innerText = "Waiting for all players to ready up.";
-});
-
-connection.on("GameTimerUpdated", elapsed => {
-    document.getElementById("gameTimer").innerText = elapsed;
-});
-
-connection.on("PlayerDied", (deadPlayerId, survivalTimeSeconds) => {
-    if (deadPlayerId === playerId) {
-        localPlayerDied = true;
-        localSurvivalTimeSeconds = survivalTimeSeconds;
-        document.getElementById("scoreboardOkButton").hidden = false;
-    }
-});
-
-document.getElementById("scoreboardOkButton").addEventListener("click", () => {
-    document.getElementById("scoreboardOkButton").hidden = true;
-    document.getElementById("game").style.display = "none";
-    document.getElementById("lobby").style.display = "block";
-    document.getElementById("readyButton").disabled = !gameHasEnded;
-    document.getElementById("shopButton").disabled = !gameHasEnded;
-    document.getElementById("mapChoice").disabled = !gameHasEnded;
-    document.getElementById("gameModeChoice").disabled = !gameHasEnded;
-    document.getElementById("status").innerText = gameHasEnded
-        ? "Game ended. Press Ready to play again."
-        : "Scoreboard closed. Waiting for the game to end.";
-});
-
-connection.on("GameEnded", () => {
-    gameHasEnded = true;
-    ready = false;
-    gameStarting = false;
-    gameStartingSeconds = null;
-    localPlayerDied = false;
-    localSurvivalTimeSeconds = null;
-    document.getElementById("game").style.display = "none";
-    document.getElementById("lobby").style.display = "block";
-    document.getElementById("scoreboardOkButton").hidden = true;
-    document.getElementById("gameTimer").innerText = "00:00";
-    document.getElementById("readyButton").disabled = false;
-    document.getElementById("shopButton").disabled = false;
-    document.getElementById("mapChoice").disabled = false;
-    document.getElementById("gameModeChoice").disabled = false;
-    document.getElementById("readyButton").textContent = "Ready";
-    document.getElementById("status").innerText = "Everyone was eliminated. Press Ready to play again.";
 });
 
 const keys = {};
@@ -421,9 +255,6 @@ connection.on("Frame", base64 => {
     previousFrameTime = currentFrameTime;
     currentFrame = frame;
     currentFrameTime = performance.now();
-    const localPlayer = frame.players.find(player => player.id === playerId);
-    if (localPlayer)
-        document.getElementById("healthValue").innerText = localPlayer.health;
     pngFrame = null;
 });
 
@@ -465,7 +296,6 @@ function drawFrame() {
 
     if (pngFrame) {
         ctx.drawImage(pngFrame, 0, 0, canvas.width, canvas.height);
-        drawDeathOverlay();
         return;
     }
 
@@ -552,9 +382,6 @@ function drawFrame() {
     });
 
     currentFrame.players.forEach(player => {
-        if (player.health <= 0)
-            return;
-
         const position = smoothPosition(player);
 
         ctx.fillStyle = player.skin;
@@ -570,36 +397,6 @@ function drawFrame() {
     });
 
     ctx.restore();
-    drawDeathOverlay();
-}
-
-function drawDeathOverlay() {
-    const me = currentFrame && currentFrame.players.find(player => player.id === playerId);
-    if (!localPlayerDied && (!me || me.health > 0))
-        return;
-
-    const bannerWidth = Math.min(canvas.width - 40, 440);
-    const bannerHeight = 180;
-    const left = (canvas.width - bannerWidth) / 2;
-    const top = (canvas.height - bannerHeight) / 2;
-
-    ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
-    ctx.fillRect(left, top, bannerWidth, bannerHeight);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ff4b4b";
-    ctx.font = "bold 36px Arial";
-    ctx.fillText("YOU DIED", canvas.width / 2, top + 30);
-    ctx.fillStyle = "white";
-    ctx.font = "16px Arial";
-    ctx.fillText("Waiting for the other players...", canvas.width / 2, top + 72);
-    if (localSurvivalTimeSeconds !== null) {
-        ctx.font = "18px Arial";
-        ctx.fillText(`Time survived: ${formatSurvivalTime(localSurvivalTimeSeconds)}`,
-            canvas.width / 2, top + 112);
-    }
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
 }
 
 // Top-left corner of the visible area, centered on our player

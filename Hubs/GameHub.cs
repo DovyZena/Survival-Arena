@@ -34,14 +34,14 @@ public class GameHub : Hub
 		await _lobby.SetPlayerNameAsync(player.Id, name);
 	}
 
-	public async Task<bool> SetReady(bool ready)
+	public async Task SetReady(bool ready)
 	{
 		var player = GetCurrentPlayer();
 
 		if (player == null)
-			return false;
+			return;
 
-		return await _lobby.SetReadyAsync(player.Id, ready);
+		await _lobby.SetReadyAsync(player.Id, ready);
 	}
 
 	public string GetMapChoice() => _lobby.SelectedMap.ToString();
@@ -55,20 +55,6 @@ public class GameHub : Hub
 
 		_lobby.SetMapChoice(selectedMap);
 		await Clients.All.SendAsync("MapChoiceChanged", selectedMap.ToString());
-		return true;
-	}
-
-	public string GetGameModeChoice() => _lobby.SelectedGameMode.ToString();
-
-	public async Task<bool> SetGameModeChoice(string gameModeChoice)
-	{
-		if (GetCurrentPlayer() == null ||
-			!Enum.TryParse<GameMode>(gameModeChoice, ignoreCase: true, out var selectedMode) ||
-			!Enum.IsDefined(selectedMode))
-			return false;
-
-		_lobby.SetGameModeChoice(selectedMode);
-		await Clients.All.SendAsync("GameModeChoiceChanged", selectedMode.ToString());
 		return true;
 	}
 

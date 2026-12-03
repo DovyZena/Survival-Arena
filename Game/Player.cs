@@ -2,10 +2,8 @@ using MyGame.Abilities;
 
 namespace MyGame;
 
-public class Player : PlayerComponent, GameColleague
+public class Player
 {
-    private GameMediator? _mediator;
-    internal PlayerGroup? SharedHealthGroup { get; set; }
     public User User { get; set; } = new();
 
     // Player / Lobby information
@@ -32,16 +30,14 @@ public class Player : PlayerComponent, GameColleague
     }
 
     // Game statistics
-    public int Health { get; set; } = 1;
-    public int MaxHealth { get; set; } = 1;
+    public int Health { get; set; } = 3;
+    public int MaxHealth { get; set; } = 3;
     public int Coins
     {
         get => User.Coins;
         set => User.Coins = value;
     }
     public int Score { get; set; } = 0;
-    public int SurvivalTimeSeconds { get; private set; }
-    public int PreviousSurvivalTimeSeconds { get; set; }
 
     // Movement
     public float Speed { get; set; } = 200f;
@@ -63,35 +59,11 @@ public class Player : PlayerComponent, GameColleague
         MovementStrategy.Move(this, X, Y);
     }
 
-    public override int GetHealth() => SharedHealthGroup?.Health ?? Health;
-
-    public override bool IsAlive() => GetHealth() > 0;
-
-    public override void TakeDamage(int amount)
+    public void TakeDamage(int amount)
     {
-        if (SharedHealthGroup != null)
-        {
-            SharedHealthGroup.ApplyDamage(this, amount);
-            return;
-        }
-
-        ApplyDamageLocally(amount);
-    }
-
-    internal void ApplyDamageLocally(int amount)
-    {
-        if (amount <= 0 || !IsAlive())
-            return;
-
         if (ShieldHits > 0)
         {
             ShieldHits--;
-            return;
-        }
-
-        if (SharedHealthGroup != null)
-        {
-            SharedHealthGroup.ApplyDamage(this, amount);
             return;
         }
 
@@ -120,14 +92,4 @@ public class Player : PlayerComponent, GameColleague
     {
         Score += amount;
     }
-
-    public void RecordSurvivalTime(int seconds)
-    {
-        SurvivalTimeSeconds = Math.Max(0, seconds);
-        _mediator?.Notify(this, "PlayerDied");
-    }
-
-    public void SetMediator(GameMediator mediator) => _mediator = mediator;
-
-    public GameMediator? GetMediator() => _mediator;
 }
