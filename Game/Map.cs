@@ -98,7 +98,7 @@ public class Map
         SpawnEnemies(seconds, playerList);
         var splitLasers = new List<Enemy>();
         var bombFragments = new List<Enemy>();
-        foreach (var enemy in enemies)
+        foreach (var enemy in enemies.ToArray())
         {
             if (rocketSpeedDecorators.TryGetValue(enemy, out var speedBoost))
             {
@@ -112,14 +112,10 @@ public class Map
             }
 
             enemy.Update(seconds);
-        for (var index = enemies.Count - 1; index >= 0; index--)
-        {
-            var enemy = enemies[index];
-            if (enemy.IsDestroyed || HasEnemyCollision(enemy, playerList))
-                enemies.RemoveAt(index);
-        }
+
             if (enemy.IsDestroyed)
                 bombFragments.AddRange(CreateBombFragments(enemy));
+
             if (!enemy.IsDestroyed && enemy.SplitsOnWallHit && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height))
             {
                 splitLasers.AddRange(CreateLaserSplits(enemy, seconds));
@@ -127,10 +123,16 @@ public class Map
             }
         }
 
-        var removedEnemies = enemies.Where(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList)).ToList();
-        foreach (var removedEnemy in removedEnemies)
-            rocketSpeedDecorators.Remove(removedEnemy);
-        enemies.RemoveAll(enemy => enemy.IsDestroyed || HasEnemyCollision(enemy, playerList));
+        for (var index = enemies.Count - 1; index >= 0; index--)
+        {
+            var enemy = enemies[index];
+            if (!enemy.IsDestroyed && !HasEnemyCollision(enemy, playerList))
+                continue;
+
+            rocketSpeedDecorators.Remove(enemy);
+            enemies.RemoveAt(index);
+        }
+
         enemies.AddRange(splitLasers.Where(clone => !IntersectsWall(clone.X, clone.Y, clone.Width, clone.Height)));
         enemies.AddRange(bombFragments.Where(fragment => !IntersectsWall(fragment.X, fragment.Y, fragment.Width, fragment.Height)));
 
@@ -274,13 +276,15 @@ public class Map
     {
         var outsideMap = enemy.X + enemy.Width < 0 || enemy.X > Width ||
                          enemy.Y + enemy.Height < 0 || enemy.Y > Height;
-        var hitsWall = enemy.Type != "Rocket" && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
+        var isRocket = enemy.Type is "Rocket" or "SpaceRocket";
+        var hitsWall = !isRocket && !enemy.SplitsOnWallHit &&
+                       IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
         if (outsideMap || hitsWall)
             return true;
 
         foreach (var player in players)
         {
-            if (player.Health <= 0)
+            if (!player.IsAlive())
                 continue;
 
             var overlaps = enemy.X < player.X + PlayerSize && player.X < enemy.X + enemy.Width &&
@@ -293,10 +297,6 @@ public class Map
         }
 
         return false;
-        var hitsWall = enemy.Type is not ("Rocket" or "SpaceRocket") && !enemy.SplitsOnWallHit &&
-                       IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
-        return outsideMap || hitsWall ||
-               OverlapsPlayer(enemy.X, enemy.Y, enemy.Width, enemy.Height, players);
     }
 
     private static bool OverlapsPlayer(float x, float y, float width, float height, IReadOnlyList<Player> players)
