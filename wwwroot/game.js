@@ -26,10 +26,12 @@ function renderPreviousGameStats(players) {
 
     container.innerHTML = "";
     if (rankedPlayers.length === 0) {
+        container.classList.add("empty-state");
         container.textContent = "No completed game stats yet.";
         return;
     }
 
+    container.classList.remove("empty-state");
     rankedPlayers.forEach((player, index) => {
         const row = document.createElement("div");
         row.className = "player";

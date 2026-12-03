@@ -52,6 +52,10 @@
     text-align: left;
 }
 
+#lastGameStats.empty-state {
+    text-align: center;
+}
+
 #healthHud {
     position: absolute;
     top: 0;
