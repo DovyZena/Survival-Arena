@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>My Game</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
 </head>
 
 <body>
@@ -62,20 +62,15 @@
         <h1>Survival Arena</h1>
         <div id="gameTimer" aria-live="off">00:00</div>
 
-        <section id="scoreboardPanel" aria-live="polite" hidden>
-            <h2>Game scoreboard</h2>
-            <p>You survived: <strong id="survivalTimeValue">0:00</strong></p>
-            <h3>Survival leaderboard</h3>
-            <ol id="scoreboardLeaderboard"></ol>
-            <button id="scoreboardOkButton">OK</button>
-        </section>
-
         <div id="gameLayout">
-            <canvas
-                id="gameFrame"
-                width="800"
-                height="600"
-            ></canvas>
+            <div id="gameCanvasWrap">
+                <canvas
+                    id="gameFrame"
+                    width="800"
+                    height="600"
+                ></canvas>
+                <button id="scoreboardOkButton" hidden>OK</button>
+            </div>
             <aside id="healthHud" aria-live="polite">
                 <div>Health:</div>
                 <div id="healthValue">1</div>

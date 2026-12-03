@@ -33,7 +33,7 @@ app.UseStaticFiles(new StaticFileOptions
 {
 	OnPrepareResponse = context =>
 	{
-		if (context.File.Name is "index.html" or "game.js")
+		if (context.File.Name is "index.html" or "game.js" or "style.css")
 			context.Context.Response.Headers["Cache-Control"] = "no-cache";
 	}
 });

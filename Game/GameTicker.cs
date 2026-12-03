@@ -59,7 +59,8 @@ public class GameTicker : BackgroundService
                     {
                         if (_state.Players.TryGetValue(player.Id, out var deadPlayer))
                             deadPlayer.RecordSurvivalTime((int)_manager.Timer.Elapsed.TotalSeconds);
-                        await _hub.Clients.All.SendAsync("PlayerDied", player.Id, cancellationToken: stoppingToken);
+                        var survivalTime = _manager.Scoreboard?.GetScore(player.Id) ?? 0;
+                        await _hub.Clients.All.SendAsync("PlayerDied", player.Id, survivalTime, cancellationToken: stoppingToken);
                         await _hub.Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers(), cancellationToken: stoppingToken);
                     }
                 }
@@ -81,7 +82,7 @@ public class GameTicker : BackgroundService
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(6), stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             if (!_manager.IsRunning() || !_state.AreAllPlayersDead())
                 return;
 

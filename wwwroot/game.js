@@ -9,7 +9,7 @@ let ready = false;
 let gameStarting = false;
 let gameStartingSeconds = null;
 let localPlayerDied = false;
-let scoreboardTimeout = null;
+let localSurvivalTimeSeconds = null;
 let gameHasEnded = false;
 
 function formatSurvivalTime(seconds) {
@@ -36,26 +36,6 @@ function renderPreviousGameStats(players) {
         row.textContent = `${index + 1}. ${player.name} — ${formatSurvivalTime(player.previousSurvivalTimeSeconds)}`;
         container.appendChild(row);
     });
-}
-
-async function showScoreboard() {
-    try {
-        const result = await connection.invoke("GetScoreboard");
-        document.getElementById("survivalTimeValue").textContent =
-            formatSurvivalTime(result.survivalTimeSeconds);
-
-        const leaderboard = document.getElementById("scoreboardLeaderboard");
-        leaderboard.innerHTML = "";
-        result.leaderboard.forEach(entry => {
-            const row = document.createElement("li");
-            row.textContent = `${entry.playerName} — ${formatSurvivalTime(entry.score)}`;
-            leaderboard.appendChild(row);
-        });
-
-        document.getElementById("scoreboardPanel").hidden = false;
-    } catch (error) {
-        console.error(error);
-    }
 }
 
 function showGameStartingStatus() {
@@ -271,10 +251,9 @@ connection.on("GameStarted", () => {
     gameStarting = false;
     gameStartingSeconds = null;
     localPlayerDied = false;
+    localSurvivalTimeSeconds = null;
     gameHasEnded = false;
-    document.getElementById("scoreboardPanel").hidden = true;
-    if (scoreboardTimeout !== null)
-        clearTimeout(scoreboardTimeout);
+    document.getElementById("scoreboardOkButton").hidden = true;
     document.getElementById("lobby").style.display = "none";
     document.getElementById("game").style.display = "block";
 });
@@ -310,17 +289,16 @@ connection.on("GameTimerUpdated", elapsed => {
     document.getElementById("gameTimer").innerText = elapsed;
 });
 
-connection.on("PlayerDied", deadPlayerId => {
+connection.on("PlayerDied", (deadPlayerId, survivalTimeSeconds) => {
     if (deadPlayerId === playerId) {
         localPlayerDied = true;
-        if (scoreboardTimeout !== null)
-            clearTimeout(scoreboardTimeout);
-        scoreboardTimeout = setTimeout(showScoreboard, 3000);
+        localSurvivalTimeSeconds = survivalTimeSeconds;
+        document.getElementById("scoreboardOkButton").hidden = false;
     }
 });
 
 document.getElementById("scoreboardOkButton").addEventListener("click", () => {
-    document.getElementById("scoreboardPanel").hidden = true;
+    document.getElementById("scoreboardOkButton").hidden = true;
     document.getElementById("game").style.display = "none";
     document.getElementById("lobby").style.display = "block";
     document.getElementById("readyButton").disabled = !gameHasEnded;
@@ -338,9 +316,10 @@ connection.on("GameEnded", () => {
     gameStarting = false;
     gameStartingSeconds = null;
     localPlayerDied = false;
+    localSurvivalTimeSeconds = null;
     document.getElementById("game").style.display = "none";
     document.getElementById("lobby").style.display = "block";
-    document.getElementById("scoreboardPanel").hidden = true;
+    document.getElementById("scoreboardOkButton").hidden = true;
     document.getElementById("gameTimer").innerText = "00:00";
     document.getElementById("readyButton").disabled = false;
     document.getElementById("shopButton").disabled = false;
@@ -595,15 +574,12 @@ function drawFrame() {
 }
 
 function drawDeathOverlay() {
-    if (!document.getElementById("scoreboardPanel").hidden)
-        return;
-
     const me = currentFrame && currentFrame.players.find(player => player.id === playerId);
     if (!localPlayerDied && (!me || me.health > 0))
         return;
 
     const bannerWidth = Math.min(canvas.width - 40, 440);
-    const bannerHeight = 120;
+    const bannerHeight = 180;
     const left = (canvas.width - bannerWidth) / 2;
     const top = (canvas.height - bannerHeight) / 2;
 
@@ -613,10 +589,15 @@ function drawDeathOverlay() {
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#ff4b4b";
     ctx.font = "bold 36px Arial";
-    ctx.fillText("YOU DIED", canvas.width / 2, top + 43);
+    ctx.fillText("YOU DIED", canvas.width / 2, top + 30);
     ctx.fillStyle = "white";
-    ctx.font = "18px Arial";
-    ctx.fillText("Waiting for the other players...", canvas.width / 2, top + 85);
+    ctx.font = "16px Arial";
+    ctx.fillText("Waiting for the other players...", canvas.width / 2, top + 72);
+    if (localSurvivalTimeSeconds !== null) {
+        ctx.font = "18px Arial";
+        ctx.fillText(`Time survived: ${formatSurvivalTime(localSurvivalTimeSeconds)}`,
+            canvas.width / 2, top + 112);
+    }
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 }
