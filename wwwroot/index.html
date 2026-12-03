@@ -45,6 +45,9 @@
 
         <div id="players"></div>
 
+        <h3>Previous game survival times</h3>
+        <div id="lastGameStats"></div>
+
         <button id="readyButton" disabled>
             Ready
         </button>
@@ -57,6 +60,15 @@
     <div id="game">
 
         <h1>Survival Arena</h1>
+        <div id="gameTimer" aria-live="off">00:00</div>
+
+        <section id="scoreboardPanel" aria-live="polite" hidden>
+            <h2>Game scoreboard</h2>
+            <p>You survived: <strong id="survivalTimeValue">0:00</strong></p>
+            <h3>Survival leaderboard</h3>
+            <ol id="scoreboardLeaderboard"></ol>
+            <button id="scoreboardOkButton">OK</button>
+        </section>
 
         <div id="gameLayout">
             <canvas

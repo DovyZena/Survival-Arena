@@ -106,6 +106,17 @@ public class GameHub : Hub
 		return true;
 	}
 
+	public object GetScoreboard()
+	{
+		var player = GetCurrentPlayer();
+		var scoreboard = GameManager.GetInstance(_lobby, _gameState).Scoreboard;
+		return new
+		{
+			survivalTimeSeconds = player == null || scoreboard == null ? 0 : scoreboard.GetScore(player.Id),
+			leaderboard = scoreboard?.GetLeaderboard() ?? new List<Scoreboard.ScoreEntry>()
+		};
+	}
+
 	private Player? GetCurrentPlayer() => _lobby.GetPlayers()
 		.FirstOrDefault(p => p.ConnectionId == Context.ConnectionId);
 

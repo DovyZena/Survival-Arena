@@ -18,6 +18,11 @@ var lobby = Lobby.GetInstance();
 var gameState = app.Services.GetRequiredService<GameState>();
 var hub = app.Services.GetRequiredService<IHubContext<GameHub>>();
 var manager = GameManager.GetInstance(lobby, gameState);
+var scoreboard = new Scoreboard();
+var mediator = new ConcreteGameMediator();
+mediator.SetLobby(lobby);
+mediator.SetScoreboard(scoreboard);
+manager.SetMediator(mediator);
 
 lobby.Attach(new LobbyBroadcaster(hub));
 lobby.Attach(new GameStarter(lobby, manager, hub));

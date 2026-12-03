@@ -9,6 +9,54 @@ let ready = false;
 let gameStarting = false;
 let gameStartingSeconds = null;
 let localPlayerDied = false;
+let scoreboardTimeout = null;
+let gameHasEnded = false;
+
+function formatSurvivalTime(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function renderPreviousGameStats(players) {
+    const container = document.getElementById("lastGameStats");
+    const rankedPlayers = [...players]
+        .filter(player => player.previousSurvivalTimeSeconds > 0)
+        .sort((a, b) => b.previousSurvivalTimeSeconds - a.previousSurvivalTimeSeconds);
+
+    container.innerHTML = "";
+    if (rankedPlayers.length === 0) {
+        container.textContent = "No completed game stats yet.";
+        return;
+    }
+
+    rankedPlayers.forEach((player, index) => {
+        const row = document.createElement("div");
+        row.className = "player";
+        row.textContent = `${index + 1}. ${player.name} — ${formatSurvivalTime(player.previousSurvivalTimeSeconds)}`;
+        container.appendChild(row);
+    });
+}
+
+async function showScoreboard() {
+    try {
+        const result = await connection.invoke("GetScoreboard");
+        document.getElementById("survivalTimeValue").textContent =
+            formatSurvivalTime(result.survivalTimeSeconds);
+
+        const leaderboard = document.getElementById("scoreboardLeaderboard");
+        leaderboard.innerHTML = "";
+        result.leaderboard.forEach(entry => {
+            const row = document.createElement("li");
+            row.textContent = `${entry.playerName} — ${formatSurvivalTime(entry.score)}`;
+            leaderboard.appendChild(row);
+        });
+
+        document.getElementById("scoreboardPanel").hidden = false;
+    } catch (error) {
+        console.error(error);
+    }
+}
 
 function showGameStartingStatus() {
     const message = gameStartingSeconds === null
@@ -130,6 +178,8 @@ connection.on("LobbyPlayers", players => {
 
     });
 
+    renderPreviousGameStats(players);
+
 });
 
 connection.on("MapChoiceChanged", mapChoice => {
@@ -221,6 +271,10 @@ connection.on("GameStarted", () => {
     gameStarting = false;
     gameStartingSeconds = null;
     localPlayerDied = false;
+    gameHasEnded = false;
+    document.getElementById("scoreboardPanel").hidden = true;
+    if (scoreboardTimeout !== null)
+        clearTimeout(scoreboardTimeout);
     document.getElementById("lobby").style.display = "none";
     document.getElementById("game").style.display = "block";
 });
@@ -252,19 +306,46 @@ connection.on("GameStartCancelled", () => {
     document.getElementById("status").innerText = "Waiting for all players to ready up.";
 });
 
+connection.on("GameTimerUpdated", elapsed => {
+    document.getElementById("gameTimer").innerText = elapsed;
+});
+
 connection.on("PlayerDied", deadPlayerId => {
-    if (deadPlayerId === playerId)
+    if (deadPlayerId === playerId) {
         localPlayerDied = true;
+        if (scoreboardTimeout !== null)
+            clearTimeout(scoreboardTimeout);
+        scoreboardTimeout = setTimeout(showScoreboard, 3000);
+    }
+});
+
+document.getElementById("scoreboardOkButton").addEventListener("click", () => {
+    document.getElementById("scoreboardPanel").hidden = true;
+    document.getElementById("game").style.display = "none";
+    document.getElementById("lobby").style.display = "block";
+    document.getElementById("readyButton").disabled = !gameHasEnded;
+    document.getElementById("shopButton").disabled = !gameHasEnded;
+    document.getElementById("mapChoice").disabled = !gameHasEnded;
+    document.getElementById("gameModeChoice").disabled = !gameHasEnded;
+    document.getElementById("status").innerText = gameHasEnded
+        ? "Game ended. Press Ready to play again."
+        : "Scoreboard closed. Waiting for the game to end.";
 });
 
 connection.on("GameEnded", () => {
+    gameHasEnded = true;
     ready = false;
     gameStarting = false;
     gameStartingSeconds = null;
     localPlayerDied = false;
     document.getElementById("game").style.display = "none";
     document.getElementById("lobby").style.display = "block";
+    document.getElementById("scoreboardPanel").hidden = true;
+    document.getElementById("gameTimer").innerText = "00:00";
     document.getElementById("readyButton").disabled = false;
+    document.getElementById("shopButton").disabled = false;
+    document.getElementById("mapChoice").disabled = false;
+    document.getElementById("gameModeChoice").disabled = false;
     document.getElementById("readyButton").textContent = "Ready";
     document.getElementById("status").innerText = "Everyone was eliminated. Press Ready to play again.";
 });
@@ -514,6 +595,9 @@ function drawFrame() {
 }
 
 function drawDeathOverlay() {
+    if (!document.getElementById("scoreboardPanel").hidden)
+        return;
+
     const me = currentFrame && currentFrame.players.find(player => player.id === playerId);
     if (!localPlayerDied && (!me || me.health > 0))
         return;

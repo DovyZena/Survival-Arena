@@ -20,6 +20,35 @@
     gap: 20px;
 }
 
+#gameTimer {
+    width: fit-content;
+    margin: 0 auto 12px;
+    padding: 8px 18px;
+    border: 1px solid #ccc;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+#scoreboardPanel {
+    position: fixed;
+    z-index: 2;
+    top: 50%;
+    left: 50%;
+    width: min(420px, calc(100vw - 48px));
+    max-height: 80vh;
+    overflow-y: auto;
+    transform: translate(-50%, -50%);
+    padding: 20px;
+    border: 2px solid #222;
+    background: white;
+    box-shadow: 0 8px 32px #0008;
+}
+
+#scoreboardLeaderboard,
+#lastGameStats {
+    text-align: left;
+}
+
 #healthHud {
     min-width: 90px;
     padding: 12px;

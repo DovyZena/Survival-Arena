@@ -15,6 +15,7 @@ public class GameTicker : BackgroundService
     private readonly IFrameRenderer _renderer;
     private readonly HashSet<int> _notifiedDeadPlayers = new();
     private bool _gameOverCountdownStarted;
+    private int _lastTimerSecond = -1;
 
     public GameTicker(GameState state, IHubContext<MyGame.Hubs.GameHub> hub, IFrameRenderer renderer)
     {
@@ -41,13 +42,26 @@ public class GameTicker : BackgroundService
             {
                 _gameOverCountdownStarted = false;
                 _notifiedDeadPlayers.Clear();
+                _lastTimerSecond = -1;
             }
             else
             {
+                var elapsedSecond = (int)_manager.Timer.Elapsed.TotalSeconds;
+                if (elapsedSecond != _lastTimerSecond)
+                {
+                    _lastTimerSecond = elapsedSecond;
+                    await _hub.Clients.All.SendAsync("GameTimerUpdated", _manager.Timer.FormattedElapsed, cancellationToken: stoppingToken);
+                }
+
                 foreach (var player in snap.Players)
                 {
                     if (player.Health <= 0 && _notifiedDeadPlayers.Add(player.Id))
+                    {
+                        if (_state.Players.TryGetValue(player.Id, out var deadPlayer))
+                            deadPlayer.RecordSurvivalTime((int)_manager.Timer.Elapsed.TotalSeconds);
                         await _hub.Clients.All.SendAsync("PlayerDied", player.Id, cancellationToken: stoppingToken);
+                        await _hub.Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers(), cancellationToken: stoppingToken);
+                    }
                 }
 
                 if (!_gameOverCountdownStarted && _state.AreAllPlayersDead())
@@ -67,7 +81,7 @@ public class GameTicker : BackgroundService
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(6), stoppingToken);
             if (!_manager.IsRunning() || !_state.AreAllPlayersDead())
                 return;
 

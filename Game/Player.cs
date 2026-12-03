@@ -2,8 +2,9 @@ using MyGame.Abilities;
 
 namespace MyGame;
 
-public class Player : PlayerComponent
+public class Player : PlayerComponent, GameColleague
 {
+    private GameMediator? _mediator;
     internal PlayerGroup? SharedHealthGroup { get; set; }
     public User User { get; set; } = new();
 
@@ -39,6 +40,8 @@ public class Player : PlayerComponent
         set => User.Coins = value;
     }
     public int Score { get; set; } = 0;
+    public int SurvivalTimeSeconds { get; private set; }
+    public int PreviousSurvivalTimeSeconds { get; set; }
 
     // Movement
     public float Speed { get; set; } = 200f;
@@ -117,4 +120,14 @@ public class Player : PlayerComponent
     {
         Score += amount;
     }
+
+    public void RecordSurvivalTime(int seconds)
+    {
+        SurvivalTimeSeconds = Math.Max(0, seconds);
+        _mediator?.Notify(this, "PlayerDied");
+    }
+
+    public void SetMediator(GameMediator mediator) => _mediator = mediator;
+
+    public GameMediator? GetMediator() => _mediator;
 }
