@@ -9,16 +9,20 @@ public sealed class InGameState : ILobbyState
     }
 
     public string Name { get { return nameof(InGameState); } }
+    public bool CanJoin => false;
+    public bool CanChangeReady => false;
 
     public void AddUser()
     {
-        _lobby.RefreshState();
+        // The player set is fixed while a game is running.
     }
 
     public void RemoveUser()
     {
-        _lobby.RefreshState();
+        // The game remains active until it ends, even if a player disconnects.
     }
+
+    public void ReadyChanged() { }
 
     public bool StartGame()
     {

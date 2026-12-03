@@ -9,16 +9,20 @@ public sealed class ReadyState : ILobbyState
     }
 
     public string Name { get { return nameof(ReadyState); } }
+    public bool CanJoin => false;
+    public bool CanChangeReady => true;
 
     public void AddUser()
     {
-        _lobby.RefreshState();
+        _lobby.ReturnToWaitingState();
     }
 
     public void RemoveUser()
     {
         _lobby.RefreshState();
     }
+
+    public void ReadyChanged() => _lobby.RefreshState();
 
     public bool StartGame()
     {

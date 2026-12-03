@@ -9,6 +9,8 @@ public sealed class StartingState : ILobbyState
     }
 
     public string Name { get { return nameof(StartingState); } }
+    public bool CanJoin => false;
+    public bool CanChangeReady => false;
 
     public void AddUser()
     {
@@ -19,6 +21,8 @@ public sealed class StartingState : ILobbyState
     {
         _lobby.RefreshState();
     }
+
+    public void ReadyChanged() { }
 
     public bool StartGame()
     {

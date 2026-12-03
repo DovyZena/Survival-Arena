@@ -9,6 +9,8 @@ public sealed class WaitingForPlayersState : ILobbyState
     }
 
     public string Name { get { return nameof(WaitingForPlayersState); } }
+    public bool CanJoin => true;
+    public bool CanChangeReady => true;
 
     public void AddUser()
     {
@@ -19,6 +21,8 @@ public sealed class WaitingForPlayersState : ILobbyState
     {
         _lobby.RefreshState();
     }
+
+    public void ReadyChanged() => _lobby.RefreshState();
 
     public bool StartGame()
     {

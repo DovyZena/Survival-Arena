@@ -81,24 +81,21 @@ public class Lobby : GameColleague
 			return state.StartGame();
 	}
 
-	public void RefreshState()
+	internal void RefreshState()
 	{
-		lock (_lock)
-			RefreshStateLocked();
-	}
-
-	private void RefreshStateLocked()
-	{
-		if (state is InGameState)
-			return;
-
-		if (state is StartingState && AreAllPlayersReadyLocked())
-			return;
-
+		if (!Monitor.IsEntered(_lock))
+			throw new InvalidOperationException("Lobby lock is required.");
 		if (AreAllPlayersReadyLocked())
 			SetStateLocked(new ReadyState(this));
 		else
 			SetStateLocked(new WaitingForPlayersState(this));
+	}
+
+	internal void ReturnToWaitingState()
+	{
+		if (!Monitor.IsEntered(_lock))
+			throw new InvalidOperationException("Lobby lock is required.");
+		SetStateLocked(new WaitingForPlayersState(this));
 	}
 
 	private bool AreAllPlayersReadyLocked()
@@ -203,7 +200,7 @@ public class Lobby : GameColleague
 
 		lock (_lock)
 		{
-			if (state is ReadyState or StartingState or InGameState)
+			if (!state.CanJoin)
 				return 0;
 
 			var existing = players.Values
@@ -271,14 +268,14 @@ public class Lobby : GameColleague
 	{
 		lock (_lock)
 		{
-			if (state is StartingState or InGameState)
+			if (!state.CanChangeReady)
 				return false;
 
 			if (!players.TryGetValue(playerId, out var player))
 				return false;
 
 			player.Ready = ready;
-			RefreshStateLocked();
+			state.ReadyChanged();
 		}
 
 		await NotifyAsync(LobbyChange.ReadyChanged);
