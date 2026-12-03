@@ -508,15 +508,15 @@ function drawFrame() {
     });
 
     currentFrame.enemies?.forEach(enemy => {
-        ctx.fillStyle = "red";
-        if (enemy.type === "Lazer") {
-            ctx.strokeStyle = "red";
+        ctx.fillStyle = enemy.color || "red";
+        if (enemy.type === "Lazer" || enemy.type === "SpaceLazer") {
+            ctx.strokeStyle = enemy.color || "red";
             ctx.lineWidth = enemy.width;
             ctx.beginPath();
             ctx.moveTo(enemy.x + enemy.width / 2, enemy.y);
             ctx.lineTo(enemy.x + enemy.width / 2, enemy.y + enemy.height);
             ctx.stroke();
-        } else if (enemy.type === "Bomb") {
+        } else if (enemy.type === "Bomb" || enemy.type === "SpaceBomb") {
             ctx.beginPath();
             ctx.arc(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2,
                 Math.min(enemy.width, enemy.height) / 2, 0, Math.PI * 2);

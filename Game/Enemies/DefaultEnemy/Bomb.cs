@@ -1,7 +1,8 @@
-public class Bomb : Enemy
+public class Bomb : Enemy, IPrototype
 {
-    double radius;
+    readonly double radius;
     public double TimeRemaining { get; private set; }
+    public bool CanSpawnCopiesOnExplosion { get; set; } = true;
 
     public Bomb(int x, int y, int speed, double radius, double time) : base(x, y, speed)
     {
@@ -16,5 +17,13 @@ public class Bomb : Enemy
         TimeRemaining -= seconds;
         if (TimeRemaining <= 0)
             Destroy();
+    }
+
+    public void ResetFuse(double time) => TimeRemaining = time;
+    public override Bomb Clone()
+    {
+        var clone = (Bomb)MemberwiseClone();
+        LogClone("Shallow", clone);
+        return clone;
     }
 }

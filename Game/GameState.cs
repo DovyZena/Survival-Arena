@@ -148,11 +148,17 @@ public class GameState
                     .Select(e => new EnemySnapshot
                     {
                         Type = e.Type,
+                        Color = e.Color,
                         X = e.X,
                         Y = e.Y,
                         Width = e.Width,
                         Height = e.Height,
-                        TimeRemaining = e is Bomb bomb ? bomb.TimeRemaining : null
+                        TimeRemaining = e switch
+                        {
+                            Bomb bomb => bomb.TimeRemaining,
+                            SpaceBomb bomb => bomb.TimeRemaining,
+                            _ => null
+                        }
                     })
                     .ToList()
             };
@@ -284,6 +290,7 @@ public class GameState
     public class EnemySnapshot
     {
         public string Type = "";
+        public string Color = "Red";
         public float X;
         public float Y;
         public float Width;
