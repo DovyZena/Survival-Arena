@@ -2,7 +2,7 @@ using MyGame.Events;
 
 namespace MyGame;
 
-public class Lobby
+public class Lobby : GameColleague
 {
 	private static readonly Lobby instance = new Lobby();
 	private static readonly string[] DefaultSkins = { "Red", "Blue", "Green", "Orange" };
@@ -14,8 +14,33 @@ public class Lobby
 
 	private int nextPlayerId = 1;
 	private MapType selectedMap = MapType.Default;
+	private GameMode selectedGameMode = GameMode.FreeForAll;
+	private ILobbyState state;
+	private GameMediator? mediator;
 
 	public int MaxPlayers { get; } = 4;
+
+	public void SetMediator(GameMediator mediator)
+	{
+		lock (_lock)
+		{
+			this.mediator = mediator;
+			foreach (var player in players.Values)
+				player.SetMediator(mediator);
+		}
+	}
+
+	public GameMediator? GetMediator() => mediator;
+
+	public void SetPreviousGameStats(IEnumerable<Scoreboard.ScoreEntry> leaderboard)
+	{
+		var scores = leaderboard.ToDictionary(entry => entry.PlayerId, entry => entry.Score);
+		lock (_lock)
+		{
+			foreach (var player in players.Values)
+				player.PreviousSurvivalTimeSeconds = scores.GetValueOrDefault(player.Id);
+		}
+	}
 
 	public MapType SelectedMap
 	{
@@ -29,7 +54,109 @@ public class Lobby
 	private Lobby()
 	{
         _shopFacade = new ShopFacade(this);
+		state = new WaitingForPlayersState(this);
     }
+
+	public string StateName
+	{
+		get
+		{
+			lock (_lock)
+				return state.Name;
+		}
+	}
+
+	public GameMode SelectedGameMode
+	{
+		get
+		{
+			lock (_lock)
+				return selectedGameMode;
+		}
+	}
+
+	public bool StartGame()
+	{
+		lock (_lock)
+			return state.StartGame();
+	}
+
+	public void RefreshState()
+	{
+		lock (_lock)
+			RefreshStateLocked();
+	}
+
+	private void RefreshStateLocked()
+	{
+		if (state is InGameState)
+			return;
+
+		if (state is StartingState && AreAllPlayersReadyLocked())
+			return;
+
+		if (AreAllPlayersReadyLocked())
+			SetStateLocked(new ReadyState(this));
+		else
+			SetStateLocked(new WaitingForPlayersState(this));
+	}
+
+	private bool AreAllPlayersReadyLocked()
+	{
+		if (players.Count == 0)
+			return false;
+
+		foreach (var player in players.Values)
+			if (!player.Ready)
+				return false;
+
+		return true;
+	}
+
+	private void SetStateLocked(ILobbyState newState)
+	{
+		if (state.GetType() == newState.GetType())
+			return;
+
+		var previousStateName = state.Name;
+		state = newState;
+		Console.WriteLine($"Lobby state changed: {previousStateName} -> {state.Name}");
+	}
+
+	internal bool TransitionToStarting()
+	{
+		if (!Monitor.IsEntered(_lock))
+			throw new InvalidOperationException("Lobby lock is required.");
+
+		if (state is not ReadyState || !AreAllPlayersReadyLocked())
+			return false;
+
+		SetStateLocked(new StartingState(this));
+		return true;
+	}
+
+	internal bool StartGameFromState()
+	{
+		if (!Monitor.IsEntered(_lock))
+			throw new InvalidOperationException("Lobby lock is required.");
+
+		if (state is not StartingState || !AreAllPlayersReadyLocked())
+			return false;
+
+		SetStateLocked(new InGameState(this));
+		return true;
+	}
+
+	public void EndGameState()
+	{
+		lock (_lock)
+		{
+			foreach (var player in players.Values)
+				player.Ready = false;
+
+			SetStateLocked(new WaitingForPlayersState(this));
+		}
+	}
 
 	public Shop.ShopStatus OpenShop(int playerId) => _shopFacade.GetStatus(playerId);
 
@@ -54,7 +181,7 @@ public class Lobby
 			observers.Remove(observer);
 		}
 	}
-
+ 
 	private async Task NotifyAsync(LobbyChange change)
 	{
 		ILobbyObserver[] current;
@@ -76,6 +203,9 @@ public class Lobby
 
 		lock (_lock)
 		{
+			if (state is ReadyState or StartingState or InGameState)
+				return 0;
+
 			var existing = players.Values
 				.FirstOrDefault(p => p.ConnectionId == connectionId);
 
@@ -112,8 +242,11 @@ public class Lobby
 					},
 					Ready = false,
 				};
+				if (mediator != null)
+					players[id].SetMediator(mediator);
 				sessionTokens[id] = sessionToken;
 			}
+			state.AddUser();
 		}
 
 		await NotifyAsync(LobbyChange.PlayerJoined);
@@ -134,17 +267,22 @@ public class Lobby
 		await NotifyAsync(LobbyChange.PlayerRenamed);
 	}
 
-	public async Task SetReadyAsync(int playerId, bool ready)
+	public async Task<bool> SetReadyAsync(int playerId, bool ready)
 	{
 		lock (_lock)
 		{
+			if (state is StartingState or InGameState)
+				return false;
+
 			if (!players.TryGetValue(playerId, out var player))
-				return;
+				return false;
 
 			player.Ready = ready;
+			RefreshStateLocked();
 		}
 
 		await NotifyAsync(LobbyChange.ReadyChanged);
+		return true;
 	}
 
 	public async Task<bool> RemovePlayerAsync(string connectionId)
@@ -159,6 +297,7 @@ public class Lobby
 
 			players.Remove(player.Id);
 			sessionTokens.Remove(player.Id);
+			state.RemoveUser();
 		}
 
 		await NotifyAsync(LobbyChange.PlayerLeft);
@@ -180,13 +319,16 @@ public class Lobby
 			selectedMap = mapType;
 	}
 
+	public void SetGameModeChoice(GameMode gameMode)
+	{
+		lock (_lock)
+			selectedGameMode = gameMode;
+	}
+
 	public bool IsReady()
 	{
 		lock (_lock)
-		{
-			return players.Count > 0 &&
-				   players.Values.All(p => p.Ready);
-		}
+			return AreAllPlayersReadyLocked();
 	}
 
 	public List<Player> GetPlayers()
@@ -206,6 +348,7 @@ public class Lobby
 				ConnectionId = p.ConnectionId,
 				User = p.User,
 				Ready = p.Ready,
+				PreviousSurvivalTimeSeconds = p.PreviousSurvivalTimeSeconds,
 			})
 			.ToList();
 	}
@@ -228,6 +371,8 @@ public class Lobby
 			sessionTokens.Clear();
 			nextPlayerId = 1;
 			selectedMap = MapType.Default;
+			selectedGameMode = GameMode.FreeForAll;
+			SetStateLocked(new WaitingForPlayersState(this));
 		}
 	}
 }

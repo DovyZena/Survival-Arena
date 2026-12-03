@@ -6,6 +6,11 @@ public class GameManager
 
     private readonly Lobby _lobby;
     private readonly GameState _gameState;
+    public GameTimer Timer { get; } = new();
+    public ConcreteGameMediator? Mediator { get; private set; }
+    public Scoreboard? Scoreboard => Mediator?.Scoreboard;
+
+    public void SetMediator(ConcreteGameMediator mediator) => Mediator = mediator;
 
     private bool _gameRunning;
 
@@ -30,26 +35,34 @@ public class GameManager
         if (_gameRunning)
             return false;
 
-        if (!_lobby.IsReady())
+        if (!_lobby.StartGame())
             return false;
 
         var players = _lobby.GetPlayers();
 
-        if (players.Count == 0)
-            return false;
+        _gameState.InitializeFromLobby(players, _lobby.SelectedMap, _lobby.SelectedGameMode);
 
-        _gameState.InitializeFromLobby(players, _lobby.SelectedMap);
+        Mediator?.Scoreboard?.Reset();
+        foreach (var player in _gameState.Players.Values)
+        {
+            Mediator?.SetPlayer(player);
+            Mediator?.Scoreboard?.RegisterPlayer(player.Id, player.Name);
+        }
 
         CreateMap();
 
         _gameRunning = true;
+        Timer.Start();
 
         return true;
     }
 
     public void EndGame()
     {
+        _lobby.GetMediator()?.Notify(_lobby, "GameEnded");
         _gameRunning = false;
+        Timer.Stop();
+        _lobby.EndGameState();
     }
 
     public void RestartGame()
@@ -59,7 +72,7 @@ public class GameManager
 
         var players = _lobby.GetPlayers();
 
-        _gameState.InitializeFromLobby(players, _lobby.SelectedMap);
+        _gameState.InitializeFromLobby(players, _lobby.SelectedMap, _lobby.SelectedGameMode);
 
         CreateMap();
     }
