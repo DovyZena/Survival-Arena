@@ -1,4 +1,5 @@
 using MyGame.Abilities;
+using MyGame.Iterators;
 
 namespace MyGame;
 
@@ -25,6 +26,11 @@ public class Map
     public IReadOnlyList<Ability> Abilities => abilities;
     public IReadOnlyList<Wall> Walls => walls;
     public IReadOnlyList<Enemy> Enemies => enemies;
+
+    // Iterator: Map gives out iterators instead of exposing how the lists are stored
+    public IIterator<Ability> CreateAbilityIterator() => new ListIterator<Ability>(abilities);
+    public IIterator<Wall> CreateWallIterator() => new ListIterator<Wall>(walls);
+    public IIterator<Enemy> CreateEnemyIterator() => new ListIterator<Enemy>(enemies);
     public float EnemySpawnInterval { get; set; } = 1.8f;
     private float enemySpawnTimer;
     private int enemySpawnIndex;
