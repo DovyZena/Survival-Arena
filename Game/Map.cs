@@ -341,10 +341,7 @@ public class Map
             return;
 
         abilities.Remove(ability);
-
-        ability.Active = true;
-        player.ActiveAbility = ability;
-        ability.Activate(player);
+        ability.PickUp(player);
     }
 
     private void UpdateActiveAbility(Player player, float seconds)
@@ -354,16 +351,8 @@ public class Map
         if (ability == null)
             return;
 
-        ability.Duration -= seconds;
-
-        if (ability.Duration > 0)
-            return;
-
-        ability.Deactivate(player);
-        ability.Active = false;
-        player.ActiveAbility = null;
-
-        EjectPlayerFromWalls(player);
+        if (ability.Tick(player, seconds))
+            EjectPlayerFromWalls(player);
     }
 
     private void EjectPlayerFromWalls(Player player)

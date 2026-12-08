@@ -1,6 +1,6 @@
 namespace MyGame.Abilities;
 
-public class GhostAbility : Ability
+public sealed class GhostAbility : Ability
 {
     public GhostAbility()
     {
@@ -8,12 +8,12 @@ public class GhostAbility : Ability
         Duration = 4f;
     }
 
-    public override void Activate(Player player)
+    protected override void ApplyEffect(Player player)
     {
         player.CanPassWalls = true;
     }
 
-    public override void Deactivate(Player player)
+    protected override void RemoveEffect(Player player)
     {
         player.CanPassWalls = false;
     }
