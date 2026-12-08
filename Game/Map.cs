@@ -1,4 +1,5 @@
 using MyGame.Abilities;
+using MyGame.Visitors;
 
 namespace MyGame;
 
@@ -14,6 +15,10 @@ public class Map
     private readonly List<Enemy> enemies = new();
     private readonly Dictionary<Enemy, (IEnemy Decorator, float Timer)> rocketSpeedDecorators = new();
     private readonly Random random = new();
+
+    // Visitor: Map asks the enemy to accept a visitor instead of checking its type
+    private readonly BombExplosionVisitor explosionVisitor = new();
+    private readonly WallHitVisitor wallHitVisitor;
     private readonly bool useSpaceEnemies;
 
     private float abilitySpawnTimer;
@@ -34,6 +39,7 @@ public class Map
         Width = width;
         Height = height;
         this.useSpaceEnemies = useSpaceEnemies;
+        wallHitVisitor = new WallHitVisitor(this);
     }
 
     public void AddWall(Wall wall)
@@ -114,7 +120,7 @@ public class Map
             enemy.Update(seconds);
 
             if (enemy.IsDestroyed)
-                bombFragments.AddRange(CreateBombFragments(enemy));
+                bombFragments.AddRange(enemy.Accept(explosionVisitor));
 
             if (!enemy.IsDestroyed && enemy.SplitsOnWallHit && IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height))
             {
@@ -234,51 +240,11 @@ public class Map
         }
     }
 
-    private static IEnumerable<Enemy> CreateBombFragments(Enemy enemy)
-    {
-        const float offset = 100f;
-        const double fragmentFuse = 1.5;
-        var offsets = new[]
-        {
-            (X: 0f, Y: -offset),
-            (X: offset, Y: 0f),
-            (X: 0f, Y: offset),
-            (X: -offset, Y: 0f)
-        };
-
-        if (enemy is Bomb bomb && bomb.CanSpawnCopiesOnExplosion)
-        {
-            foreach (var offsetPosition in offsets)
-            {
-                var fragment = bomb.Clone();
-                fragment.X += offsetPosition.X;
-                fragment.Y += offsetPosition.Y;
-                fragment.ResetFuse(fragmentFuse);
-                fragment.CanSpawnCopiesOnExplosion = false;
-                yield return fragment;
-            }
-        }
-        else if (enemy is SpaceBomb spaceBomb && spaceBomb.CanSpawnCopiesOnExplosion)
-        {
-            foreach (var offsetPosition in offsets)
-            {
-                var fragment = spaceBomb.Clone();
-                fragment.X += offsetPosition.X;
-                fragment.Y += offsetPosition.Y;
-                fragment.ResetFuse(fragmentFuse);
-                fragment.CanSpawnCopiesOnExplosion = false;
-                yield return fragment;
-            }
-        }
-    }
-
     private bool HasEnemyCollision(Enemy enemy, IReadOnlyList<Player> players)
     {
         var outsideMap = enemy.X + enemy.Width < 0 || enemy.X > Width ||
                          enemy.Y + enemy.Height < 0 || enemy.Y > Height;
-        var isRocket = enemy.Type is "Rocket" or "SpaceRocket";
-        var hitsWall = !isRocket && !enemy.SplitsOnWallHit &&
-                       IntersectsWall(enemy.X, enemy.Y, enemy.Width, enemy.Height);
+        var hitsWall = enemy.Accept(wallHitVisitor);
         if (outsideMap || hitsWall)
             return true;
 

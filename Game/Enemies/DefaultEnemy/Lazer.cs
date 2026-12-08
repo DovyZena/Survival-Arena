@@ -1,3 +1,5 @@
+using MyGame.Visitors;
+
 public class Lazer : Enemy
 {
     readonly double width;
@@ -22,4 +24,6 @@ public class Lazer : Enemy
         CopyTo(clone);
         return clone;
     }
+
+    public override T Accept<T>(IEnemyVisitor<T> visitor) => visitor.VisitLazer(this);
 }

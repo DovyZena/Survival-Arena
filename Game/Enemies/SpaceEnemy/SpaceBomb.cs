@@ -1,3 +1,5 @@
+using MyGame.Visitors;
+
 public class SpaceBomb : Enemy
 {
     readonly double radius;
@@ -27,4 +29,6 @@ public class SpaceBomb : Enemy
         LogClone("Shallow", clone);
         return clone;
     }
+
+    public override T Accept<T>(IEnemyVisitor<T> visitor) => visitor.VisitSpaceBomb(this);
 }
