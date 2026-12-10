@@ -1,12 +1,24 @@
 using MyGame.Abilities;
+using MyGame.Damage;
 
 namespace MyGame;
 
 public class Player : PlayerComponent, GameColleague
 {
     private GameMediator? _mediator;
+    private readonly IDamageHandler _damagePipeline;
     internal PlayerGroup? SharedHealthGroup { get; set; }
     public User User { get; set; } = new();
+    
+    public Player()
+    {
+        var aliveCheck = new AliveCheckHandler();
+        aliveCheck
+            .SetNext(new GhostImmunityHandler())
+            .SetNext(new ShieldAbsorbHandler())
+            .SetNext(new HealthDamageHandler());
+        _damagePipeline = aliveCheck;
+    }
 
     // Player / Lobby information
     public int Id { get; set; }
@@ -67,31 +79,23 @@ public class Player : PlayerComponent, GameColleague
 
     public override bool IsAlive() => GetHealth() > 0;
 
-    public override void TakeDamage(int amount)
-    {
-        if (SharedHealthGroup != null)
-        {
-            SharedHealthGroup.ApplyDamage(this, amount);
-            return;
-        }
+    public override void TakeDamage(int amount) => TakeDamage(amount, null);
 
-        ApplyDamageLocally(amount);
+    public DamageContext TakeDamage(int amount, Enemy? source)
+    {
+        var context = new DamageContext(this, amount, source);
+        _damagePipeline.Handle(context);
+        return context;
     }
 
-    internal void ApplyDamageLocally(int amount)
+    internal void ApplyRawDamage(int amount)
     {
-        if (amount <= 0 || !IsAlive())
+        if (amount <= 0)
             return;
-
-        if (ShieldHits > 0)
-        {
-            ShieldHits--;
-            return;
-        }
 
         if (SharedHealthGroup != null)
         {
-            SharedHealthGroup.ApplyDamage(this, amount);
+            SharedHealthGroup.TakeDamage(amount);
             return;
         }
 

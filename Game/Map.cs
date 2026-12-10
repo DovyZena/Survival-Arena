@@ -292,7 +292,10 @@ public class Map
             if (!overlaps)
                 continue;
 
-            player.TakeDamage(1);
+            var damageContext = player.TakeDamage(1, enemy);
+            if (damageContext.Blocked && player.CanPassWalls)
+                continue; 
+
             return true;
         }
 
