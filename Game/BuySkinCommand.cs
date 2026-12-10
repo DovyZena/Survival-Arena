@@ -5,8 +5,7 @@ public sealed class BuySkinCommand : ICommand
     private readonly User _user;
     private readonly string _skin;
     private readonly int _price;
-    private string? _previousEquippedSkin;
-    private bool _executed;
+    private IUserMemento? _backup;
 
     public BuySkinCommand(User user, string skin, int price)
     {
@@ -17,25 +16,23 @@ public sealed class BuySkinCommand : ICommand
 
     public bool Execute()
     {
-        if (_executed || _price < 0 || _user.OwnsSkin(_skin) || !_user.SpendCoins(_price))
+        if (_backup != null)
             return false;
 
-        _previousEquippedSkin = _user.EquippedSkin;
-        _user.Skins.Add(_skin);
-        _executed = true;
+        var snapshot = _user.SaveState();
+        if (!_user.TryBuySkin(_skin, _price))
+            return false;
+
+        _backup = snapshot;
         return true;
     }
 
     public void Undo()
     {
-        if (!_executed)
+        if (_backup == null)
             return;
 
-        if (_previousEquippedSkin != null)
-            _user.EquippedSkin = _previousEquippedSkin;
-
-        _user.Skins.RemoveAll(skin => string.Equals(skin, _skin, StringComparison.OrdinalIgnoreCase));
-        _user.EarnCoins(_price);
-        _executed = false;
+        _user.RestoreState(_backup);
+        _backup = null;
     }
 }

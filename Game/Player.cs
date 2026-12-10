@@ -40,7 +40,6 @@ public class Player : PlayerComponent, GameColleague
     public string Skin
     {
         get => User.EquippedSkin;
-        set => User.EquippedSkin = value;
     }
 
     // Game statistics
@@ -49,7 +48,6 @@ public class Player : PlayerComponent, GameColleague
     public int Coins
     {
         get => User.Coins;
-        set => User.Coins = value;
     }
     public int Score { get; set; } = 0;
     public int SurvivalTimeSeconds { get; private set; }
