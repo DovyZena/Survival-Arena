@@ -3,6 +3,7 @@ namespace MyGame;
 public class GameState
 {
     private readonly object _lock = new();
+    private MapType currentMapType;
 
     public Dictionary<int, Player> Players { get; } = new();
     public Dictionary<string, int> ConnToPlayer { get; } = new();
@@ -17,6 +18,7 @@ public class GameState
     {
         lock (_lock)
         {
+            currentMapType = mapType;
             Players.Clear();
             ConnToPlayer.Clear();
             Team = gameMode == GameMode.Team ? new PlayerGroup() : null;
@@ -24,6 +26,7 @@ public class GameState
             IMapBuilder mapBuilder = mapType switch
             {
                 MapType.Space => new SpaceMapBuilder(),
+                MapType.TestLab => new TestLabMapBuilder(),
                 _ => new DefaultMapBuilder()
             };
             Map = new MapDirector().Construct(mapBuilder, Width, Height);
@@ -54,6 +57,21 @@ public class GameState
                 ConnToPlayer[player.ConnectionId] = player.Id;
                 Team?.Add(player);
             }
+            if (Map != null)
+                Map.TestLabPlayers = Players.Values.ToList();
+        }
+    }
+
+    public string ExecuteTerminalMapCommand(string command)
+    {
+        lock (_lock)
+        {
+            if (Map == null || currentMapType != MapType.TestLab)
+                return "Start a game on the Test Lab map before entering map commands.";
+            var playerId = Players.Values.FirstOrDefault(player => player.Health > 0)?.Id
+                ?? Players.Keys.FirstOrDefault();
+            if (playerId == 0) return "There are no players in the active game.";
+            return Map.ExecuteCommand(command, playerId);
         }
     }
 
@@ -88,6 +106,19 @@ public class GameState
         }
     }
 
+    public void RebindPlayerConnection(int playerId, string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!Players.TryGetValue(playerId, out var player))
+                return;
+
+            ConnToPlayer.Remove(player.ConnectionId);
+            player.ConnectionId = connectionId;
+            ConnToPlayer[connectionId] = playerId;
+        }
+    }
+
     public void SetInput(string connectionId, float vx, float vy)
     {
         lock (_lock)
@@ -112,16 +143,23 @@ public class GameState
             return new Snapshot
             {
                 Players = Players.Values
-                    .Select(p => new PlayerSnapshot
+                    .Select(p =>
                     {
-                        Id = p.Id,
-                        Name = p.Name,
-                        X = p.X,
-                        Y = p.Y,
-                        Health = p.Health,
-                        Score = p.Score,
-                        Skin = p.Skin,
-                        Ability = p.ActiveAbility?.Name
+                        ISkin skin = new SkinProxy(p.Skin);
+                        return new PlayerSnapshot
+                        {
+                            Id = p.Id,
+                            Name = p.Name,
+                            X = p.X,
+                            Y = p.Y,
+                            Health = p.Health,
+                            Score = p.Score,
+                            Skin = p.Skin,
+                            SkinColor = skin.PreviewColor,
+                            SkinShape = skin.Shape,
+                            SkinIcon = skin.Icon,
+                            Ability = p.ActiveAbility?.Name
+                        };
                     })
                     .ToList(),
                 Abilities = (Map?.Abilities ?? [])
@@ -153,6 +191,13 @@ public class GameState
                         Y = e.Y,
                         Width = e.Width,
                         Height = e.Height,
+                        EffectType = e.Flyweight.EffectType,
+                        ParticleColor = e.Flyweight.EffectType == "sparkles"
+                            ? e.Color
+                            : e.Flyweight.ParticleColor,
+                        ParticleCount = e.Flyweight.ParticleCount,
+                        EffectTime = e.EffectTime,
+                        HorizontalDirection = e.HorizontalDirection,
                         TimeRemaining = e switch
                         {
                             Bomb bomb => bomb.TimeRemaining,
@@ -296,6 +341,11 @@ public class GameState
         public float Width;
         public float Height;
         public double? TimeRemaining;
+        public string EffectType = "";
+        public string ParticleColor = "";
+        public int ParticleCount;
+        public float EffectTime;
+        public float HorizontalDirection;
     }
 
     public class PlayerSnapshot
@@ -307,6 +357,9 @@ public class GameState
         public int Health;
         public int Score;
         public string Skin = "Blue";
+        public string SkinColor = "Blue";
+        public string SkinShape = "square";
+        public string SkinIcon = "";
         public string? Ability;
     }
 }

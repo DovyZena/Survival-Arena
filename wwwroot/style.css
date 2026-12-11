@@ -129,3 +129,12 @@ button {
     margin: 8px auto;
     gap: 8px;
 }
+
+.skin-preview {
+    display: inline-block;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border: 2px solid #222;
+    border-radius: 50%;
+}

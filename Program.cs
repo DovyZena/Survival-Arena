@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<GameState>();
 builder.Services.AddHostedService<GameTicker>();
+builder.Services.AddHostedService<TerminalCommandService>();
 // Swap to SystemDrawingRenderer to get server-drawn PNG frames instead
 builder.Services.AddSingleton<IFrameRenderer, JsonFrameRenderer>();
 

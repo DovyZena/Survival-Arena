@@ -3,5 +3,6 @@ namespace MyGame;
 public enum MapType
 {
     Default,
-    Space
+    Space,
+    TestLab
 }

@@ -20,12 +20,19 @@ public sealed class ShopFacade
                 Coins = player.Coins,
                 EquippedSkin = player.Skin,
                 CanUndo = player.User.CanUndo,
-                Skins = skins.Select(item => new Shop.ShopSkinStatus
+                Skins = skins.Select(item =>
                 {
-                    Name = item.Key,
-                    Price = item.Value,
-                    Purchased = player.User.OwnsSkin(item.Key),
-                    Equipped = string.Equals(player.Skin, item.Key, StringComparison.OrdinalIgnoreCase)
+                    ISkin preview = _shop.GetSkinPreview(item.Key);
+                    return new Shop.ShopSkinStatus
+                    {
+                        Name = preview.Name,
+                        PreviewColor = preview.PreviewColor,
+                        PreviewShape = preview.Shape,
+                        PreviewIcon = preview.Icon,
+                        Price = item.Value,
+                        Purchased = player.User.OwnsSkin(item.Key),
+                        Equipped = string.Equals(player.Skin, item.Key, StringComparison.OrdinalIgnoreCase)
+                    };
                 }).ToList()
             };
             return true;

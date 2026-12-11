@@ -14,6 +14,7 @@ public class Bomb : Enemy, IPrototype
 
     public override void Update(float seconds)
     {
+        AdvanceEffect(seconds);
         TimeRemaining -= seconds;
         if (TimeRemaining <= 0)
             Destroy();
@@ -23,7 +24,6 @@ public class Bomb : Enemy, IPrototype
     public override Bomb Clone()
     {
         var clone = (Bomb)MemberwiseClone();
-        LogClone("Shallow", clone);
         return clone;
     }
 }

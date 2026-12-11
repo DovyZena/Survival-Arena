@@ -81,10 +81,21 @@ public sealed class Shop
         {
             ["Yellow"] = 25,
             ["Purple"] = 50,
-            ["Black"] = 75
+            ["Black"] = 75,
+            ["Crown"] = 100,
+            ["Smile"] = 80,
+            ["Sad Face"] = 80,
+            ["Star"] = 90,
+            ["Heart"] = 90,
+            ["Ghost"] = 110
         };
 
     public IReadOnlyDictionary<string, int> GetSkins() => Skins;
+
+    public ISkin GetSkinPreview(string skin) =>
+        Skins.ContainsKey(skin)
+            ? new SkinProxy(skin)
+            : throw new ArgumentException($"Unknown skin '{skin}'.", nameof(skin));
 
     public bool IsAvailable(string skin) => Skins.ContainsKey(skin);
 
@@ -101,6 +112,9 @@ public sealed class Shop
     public sealed class ShopSkinStatus
     {
         public string Name { get; set; } = "";
+        public string PreviewColor { get; set; } = "";
+        public string PreviewShape { get; set; } = "square";
+        public string PreviewIcon { get; set; } = "";
         public int Price { get; set; }
         public bool Purchased { get; set; }
         public bool Equipped { get; set; }

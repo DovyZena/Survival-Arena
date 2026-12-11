@@ -1,6 +1,5 @@
 public class Enemy : IEnemy, IPrototype
 {
-    // Mutable reference data makes shallow-versus-deep copy behavior observable.
     public sealed class MutableState
     {
         public int DebugValue { get; set; }
@@ -20,6 +19,8 @@ public class Enemy : IEnemy, IPrototype
     public bool SplitsOnWallHit { get; set; }
     public string Color { get; set; } = "Red";
     public MutableState State { get; private set; } = new();
+    public EnemyFlyweight Flyweight => EnemyFlyweightFactory.GetFlyweight(Type);
+    public float EffectTime { get; private set; }
 
     public Enemy(int x, int y, int speed)
     {
@@ -41,30 +42,10 @@ public class Enemy : IEnemy, IPrototype
         clone.Y = Y;
         clone.HorizontalDirection = HorizontalDirection;
         clone.VerticalDirection = VerticalDirection;
+        clone.EffectTime = EffectTime;
         clone.SplitsOnWallHit = SplitsOnWallHit;
         clone.Color = Color;
         clone.State = State.Copy();
-        LogClone("Deep", clone);
-    }
-
-    protected void LogClone(string copyType, Enemy clone)
-    {
-        var sourceId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
-        var cloneId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(clone);
-        var sourceStateId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(State);
-        var cloneStateId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(clone.State);
-        var originalValue = State.DebugValue;
-        clone.State.DebugValue = originalValue + 1;
-        var sourceValueAfterCloneChange = State.DebugValue;
-        var cloneValueAfterChange = clone.State.DebugValue;
-        clone.State.DebugValue = originalValue;
-
-        Console.WriteLine(
-            $"[Clone:{copyType}] {Type}: enemy identity source=0x{sourceId:X8}, clone=0x{cloneId:X8}; " +
-            $"State identity source=0x{sourceStateId:X8}, clone=0x{cloneStateId:X8}, " +
-            $"same State object={ReferenceEquals(State, clone.State)}. " +
-            $"Changed clone State.DebugValue {originalValue}->{originalValue + 1}: " +
-            $"source now sees {sourceValueAfterCloneChange}, clone sees {cloneValueAfterChange} (value restored).");
     }
 
     public void Destroy()
@@ -92,7 +73,10 @@ public class Enemy : IEnemy, IPrototype
     public virtual void Update(float seconds)
     {
         Move(seconds);
+        EffectTime += seconds;
     }
+
+    protected void AdvanceEffect(float seconds) => EffectTime += seconds;
 
     public void increaseSpeed()
     {

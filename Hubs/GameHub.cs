@@ -21,7 +21,10 @@ public class GameHub : Hub
 		if (string.IsNullOrWhiteSpace(sessionToken) || sessionToken.Length > 100)
 			return 0;
 
-		return await _lobby.AddPlayerAsync(Context.ConnectionId, sessionToken);
+		var playerId = await _lobby.AddPlayerAsync(Context.ConnectionId, sessionToken);
+		if (playerId != 0)
+			_gameState.RebindPlayerConnection(playerId, Context.ConnectionId);
+		return playerId;
 	}
 
 	public async Task SetName(string name)

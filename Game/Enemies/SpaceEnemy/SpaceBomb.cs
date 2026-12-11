@@ -14,6 +14,7 @@ public class SpaceBomb : Enemy
 
     public override void Update(float seconds)
     {
+        AdvanceEffect(seconds);
         TimeRemaining -= seconds;
         if (TimeRemaining <= 0)
             Destroy();
@@ -24,7 +25,6 @@ public class SpaceBomb : Enemy
     public override SpaceBomb Clone()
     {
         var clone = (SpaceBomb)MemberwiseClone();
-        LogClone("Shallow", clone);
         return clone;
     }
 }

@@ -15,6 +15,7 @@ public class Rocket : Enemy
     public override void Update(float seconds)
     {
         X += Speed * HorizontalDirection * seconds;
+        AdvanceEffect(seconds);
     }
 
     public override Rocket Clone()

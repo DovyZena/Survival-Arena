@@ -542,7 +542,60 @@ function drawFrame() {
             ctx.closePath();
             ctx.fill();
         }
+        drawEnemyEffect(enemy);
     });
+
+    function drawEnemyEffect(enemy) {
+        const time = enemy.effectTime || 0;
+        const count = enemy.particleCount || 0;
+        const color = enemy.particleColor || "white";
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.75;
+
+        if (enemy.effectType === "thruster") {
+            // Exhaust trails behind the rocket's current horizontal direction.
+            const direction = enemy.horizontalDirection < 0 ? 1 : -1;
+            for (let i = 0; i < count; i++) {
+                const phase = (time * 9 + i / count) % 1;
+                const x = enemy.x + enemy.width / 2 + direction * (enemy.width * 0.45 + phase * 14);
+                const y = enemy.y + enemy.height * (0.32 + ((i * 37) % 60) / 100);
+                ctx.globalAlpha = 1 - phase;
+                ctx.beginPath();
+                ctx.arc(x, y, 2 + (1 - phase) * 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        } else if (enemy.effectType === "sparkles") {
+            for (let i = 0; i < count; i++) {
+                const phase = (time * 2.5 + i / count) % 1;
+                const x = enemy.x + enemy.width / 2 + Math.sin(time * 8 + i * 2.4) * (enemy.width * 0.8 + 4);
+                const y = enemy.y + ((time * 35 + i * enemy.height / count) % enemy.height);
+                ctx.globalAlpha = 1 - phase;
+                ctx.beginPath();
+                ctx.moveTo(x - 3, y);
+                ctx.lineTo(x + 3, y);
+                ctx.moveTo(x, y - 3);
+                ctx.lineTo(x, y + 3);
+                ctx.stroke();
+            }
+        } else if (enemy.effectType === "explosion") {
+            // Sparks pulse outward from the bomb, staying visible beyond its body.
+            const centerX = enemy.x + enemy.width / 2;
+            const centerY = enemy.y + enemy.height / 2;
+            for (let i = 0; i < count; i++) {
+                const phase = (time * 1.8 + i / count) % 1;
+                const angle = i * Math.PI * 2 / count + time * 0.7;
+                const radius = Math.min(enemy.width, enemy.height) * 0.52 + phase * 12;
+                ctx.globalAlpha = 1 - phase;
+                ctx.beginPath();
+                ctx.arc(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius,
+                    2 + (1 - phase) * 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+    }
 
     currentFrame.abilities.forEach(ability => {
         ctx.fillStyle = abilityColor(ability.name);
@@ -559,8 +612,7 @@ function drawFrame() {
 
         const position = smoothPosition(player);
 
-        ctx.fillStyle = player.skin;
-        ctx.fillRect(position.x, position.y, 50, 50);
+        drawSkin(ctx, player, position.x, position.y, 50);
 
         if (player.ability) {
             ctx.strokeStyle = abilityColor(player.ability);

@@ -15,13 +15,10 @@ public class EnemySpeedDecorator : BaseEnemyDecorator
 
             if (enemy is EnemySpeedDecorator)
             {
-                var previousSpeed = Speed;
                 Speed++;
-                Console.WriteLine($"[Decorator] {GetType().Name} increased speed {previousSpeed} -> {Speed}");
             }
             else
             {
-                Console.WriteLine($"[Decorator] {GetType().Name} increased speed {Speed - 1} -> {Speed}");
             }
         }
     }

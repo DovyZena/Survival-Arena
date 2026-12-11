@@ -26,6 +26,14 @@ function showStatus(status, message = "") {
         const label = document.createElement("span");
         label.innerText = skin.name + " - " + skin.price + " coins";
 
+        const preview = document.createElement("canvas");
+        preview.className = "skin-preview";
+        preview.setAttribute("role", "img");
+        preview.setAttribute("aria-label", skin.name + " skin preview");
+        preview.width = 36;
+        preview.height = 36;
+        drawSkin(preview.getContext("2d"), skin, 0, 0, 36);
+
         const equipButton = document.createElement("button");
         equipButton.innerText = skin.equipped ? "Equipped" : "Equip";
         equipButton.disabled = skin.equipped || !skin.purchased;
@@ -44,7 +52,7 @@ function showStatus(status, message = "") {
                 : "Not enough coins to buy this color.");
         });
 
-        row.append(label, equipButton, buyButton);
+        row.append(preview, label, equipButton, buyButton);
         items.appendChild(row);
     });
 }
@@ -59,7 +67,8 @@ connection.start()
     })
     .catch(error => {
         console.error(error);
-        document.getElementById("shopMessage").innerText = "Could not connect to the lobby.";
+        document.getElementById("shopMessage").innerText =
+            "Could not connect to the lobby: " + (error?.message || "unknown error");
     });
 
 document.getElementById("backButton").innerText = "Back to lobby";

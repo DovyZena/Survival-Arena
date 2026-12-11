@@ -173,9 +173,6 @@ public class Lobby : GameColleague
 
 		lock (_lock)
 		{
-			if (!state.CanJoin)
-				return 0;
-
 			var existing = players.Values
 				.FirstOrDefault(p => p.ConnectionId == connectionId);
 
@@ -192,6 +189,9 @@ public class Lobby : GameColleague
 			}
 			else
 			{
+				if (!state.CanJoin)
+					return 0;
+
 				if (players.Count >= MaxPlayers)
 					return 0;
 

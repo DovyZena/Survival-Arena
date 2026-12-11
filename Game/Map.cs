@@ -1,4 +1,5 @@
 using MyGame.Abilities;
+using MyGame.Interpreter;
 
 namespace MyGame;
 
@@ -15,6 +16,13 @@ public class Map
     private readonly Dictionary<Enemy, (IEnemy Decorator, float Timer)> rocketSpeedDecorators = new();
     private readonly Random random = new();
     private readonly bool useSpaceEnemies;
+    private readonly bool isTestLab;
+    private readonly Dictionary<string, (float Interval, float Timer)> testLabSpawns = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ICommandExpression> expressions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/spawn"] = new SpawnExpression(), ["/build"] = new BuildExpression(),
+        ["/give"] = new GiveExpression(), ["/help"] = new HelpExpression()
+    };
 
     private float abilitySpawnTimer;
 
@@ -29,12 +37,65 @@ public class Map
     private float enemySpawnTimer;
     private int enemySpawnIndex;
 
-    public Map(int width, int height, bool useSpaceEnemies = false)
+    public Map(int width, int height, bool useSpaceEnemies = false, bool isTestLab = false)
     {
         Width = width;
         Height = height;
         this.useSpaceEnemies = useSpaceEnemies;
+        this.isTestLab = isTestLab;
     }
+
+    public string ExecuteCommand(string command, int playerId)
+    {
+        var tokens = command.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length == 0) return "Enter a command. Use /help for commands.";
+        return expressions.TryGetValue(tokens[0], out var expression)
+            ? expression.Interpret(this, tokens.Skip(1).ToArray(), playerId)
+            : "Unknown command. Use /help for commands.";
+    }
+
+    public string ConfigureEnemySpawn(string type, float interval)
+    {
+        if (!isTestLab) return "Enemy spawning can only be configured in Test Lab.";
+        if (!IsEnemyType(type)) return "Enemy type must be Lazer, Bomb, or Rocket.";
+        if (!float.IsFinite(interval) || interval <= 0 || interval > 3600) return "Interval must be greater than 0 and at most 3600 seconds.";
+        type = type.Equals("Lazer", StringComparison.OrdinalIgnoreCase) ? "Lazer" : type.Equals("Bomb", StringComparison.OrdinalIgnoreCase) ? "Bomb" : "Rocket";
+        testLabSpawns[type] = (interval, 0);
+        return $"{type} enemies will spawn every {interval:0.##} seconds.";
+    }
+
+    public string BuildTestWall(string wallType, float x, float y)
+    {
+        if (!isTestLab) return "Walls can only be built in Test Lab.";
+        const int size = 80;
+        if (!float.IsFinite(x) || !float.IsFinite(y) || x < 0 || y < 0 || x + size > Width || y + size > Height)
+            return $"Coordinates must leave room for an {size}x{size} wall within the map.";
+        if (!wallType.Equals("Static", StringComparison.OrdinalIgnoreCase) && !wallType.Equals("Moving", StringComparison.OrdinalIgnoreCase))
+            return "Wall type must be Static or Moving.";
+        var theme = useSpaceEnemies ? (IWallTheme)new SpaceWallTheme() : new DefaultWallTheme();
+        Wall wall = wallType.Equals("Moving", StringComparison.OrdinalIgnoreCase)
+            ? new MovingWall(x, y, size, size, theme)
+            : new StaticWall(x, y, size, size, theme);
+        AddWall(wall);
+        return $"Built {wallType} wall at ({x:0}, {y:0}).";
+    }
+
+    public string GiveAbility(string type, int playerId)
+    {
+        if (!Enum.TryParse<AbilityType>(type, true, out var abilityType) || !Enum.IsDefined(abilityType))
+            return "Buff type must be SpeedBoost, Shield, or Ghost.";
+        var player = TestLabPlayers?.FirstOrDefault(p => p.Id == playerId);
+        if (player == null) return "Player is not in this game.";
+        if (player.ActiveAbility != null) return "Player already has an active buff.";
+        var ability = abilityFactory.CreateAbility(abilityType);
+        ability.Active = true;
+        player.ActiveAbility = ability;
+        ability.Activate(player);
+        return $"Gave {abilityType} to player {playerId}.";
+    }
+
+    internal IReadOnlyList<Player>? TestLabPlayers { get; set; }
+    internal static bool IsEnemyType(string type) => type.Equals("Lazer", StringComparison.OrdinalIgnoreCase) || type.Equals("Bomb", StringComparison.OrdinalIgnoreCase) || type.Equals("Rocket", StringComparison.OrdinalIgnoreCase);
 
     public void AddWall(Wall wall)
     {
@@ -89,13 +150,15 @@ public class Map
     public void Update(float seconds, IEnumerable<Player> players)
     {
         var playerList = players.ToList();
+        if (isTestLab) TestLabPlayers = playerList;
 
         foreach (var wall in walls)
         {
             wall.Update(seconds);
         }
 
-        SpawnEnemies(seconds, playerList);
+        if (isTestLab) SpawnTestLabEnemies(seconds, playerList);
+        else SpawnEnemies(seconds, playerList);
         var splitLasers = new List<Enemy>();
         var bombFragments = new List<Enemy>();
         foreach (var enemy in enemies.ToArray())
@@ -136,13 +199,28 @@ public class Map
         enemies.AddRange(splitLasers.Where(clone => !IntersectsWall(clone.X, clone.Y, clone.Width, clone.Height)));
         enemies.AddRange(bombFragments.Where(fragment => !IntersectsWall(fragment.X, fragment.Y, fragment.Width, fragment.Height)));
 
-        SpawnAbilities(seconds);
+        if (!isTestLab) SpawnAbilities(seconds);
         ExpireAbilities(seconds);
 
         foreach (var player in playerList)
         {
             UpdateActiveAbility(player, seconds);
             TryPickUp(player);
+        }
+    }
+
+    private void SpawnTestLabEnemies(float seconds, IReadOnlyList<Player> players)
+    {
+        foreach (var type in testLabSpawns.Keys.ToArray())
+        {
+            var spawn = testLabSpawns[type];
+            spawn.Timer += seconds;
+            while (spawn.Timer >= spawn.Interval)
+            {
+                spawn.Timer -= spawn.Interval;
+                SpawnEnemy(type, players);
+            }
+            testLabSpawns[type] = spawn;
         }
     }
 
@@ -159,6 +237,11 @@ public class Map
             1 => "Bomb",
             _ => "Rocket"
         };
+        SpawnEnemy(type, players);
+    }
+
+    private void SpawnEnemy(string type, IReadOnlyList<Player> players)
+    {
         var size = type switch { "Lazer" => 8, "Bomb" => 36, _ => 28 };
         var speed = random.Next(120, 301);
         var x = random.Next(0, Math.Max(1, Width - size));
@@ -211,7 +294,6 @@ public class Map
             for (var layer = 0; layer < 3; layer++)
                 decorator = new EnemySpeedDecorator(decorator);
             rocketSpeedDecorators[enemy] = (decorator, 0f);
-            Console.WriteLine($"[Decorator] Attached 3 speed decorator layers to {enemy.Type} (initial speed {enemy.Speed})");
         }
         if (enemy.Type == "Lazer")
             enemy.SplitsOnWallHit = true;
