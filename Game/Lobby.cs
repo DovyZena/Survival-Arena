@@ -25,8 +25,8 @@ public class Lobby : GameColleague
 		lock (_lock)
 		{
 			this.mediator = mediator;
-			foreach (var player in players.Values)
-				player.SetMediator(mediator);
+            foreach (var player in players.Values)
+                player.SetMediator(mediator);
 		}
 	}
 
@@ -208,7 +208,7 @@ public class Lobby : GameColleague
                 };
 
                 if (mediator != null)
-					players[id].SetMediator(mediator);
+                    players[id].SetMediator(mediator);
 				sessionTokens[id] = sessionToken;
 			}
 			state.AddUser();

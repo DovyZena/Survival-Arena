@@ -58,7 +58,9 @@ public class GameTicker : BackgroundService
                     if (player.Health <= 0 && _notifiedDeadPlayers.Add(player.Id))
                     {
                         if (_state.Players.TryGetValue(player.Id, out var deadPlayer))
+                        {
                             deadPlayer.RecordSurvivalTime((int)_manager.Timer.Elapsed.TotalSeconds);
+                        }
                         var survivalTime = _manager.Scoreboard?.GetScore(player.Id) ?? 0;
                         await _hub.Clients.All.SendAsync("PlayerDied", player.Id, survivalTime, cancellationToken: stoppingToken);
                         await _hub.Clients.All.SendAsync("LobbyPlayers", _lobby.GetPlayers(), cancellationToken: stoppingToken);
