@@ -4,7 +4,7 @@ public sealed class EquipSkinCommand : ICommand
 {
     private readonly User _user;
     private readonly string _skin;
-    private string? _previousSkin;
+    private IUserMemento? _backup;
 
     public EquipSkinCommand(User user, string skin)
     {
@@ -14,23 +14,23 @@ public sealed class EquipSkinCommand : ICommand
 
     public bool Execute()
     {
-        if (!_user.OwnsSkin(_skin))
+        if (_backup != null)
             return false;
 
-        if (string.Equals(_user.EquippedSkin, _skin, StringComparison.OrdinalIgnoreCase))
+        var snapshot = _user.SaveState();
+        if (!_user.TryEquipSkin(_skin))
             return false;
 
-        _previousSkin = _user.EquippedSkin;
-        _user.EquippedSkin = _skin;
+        _backup = snapshot;
         return true;
     }
 
     public void Undo()
     {
-        if (_previousSkin == null)
+        if (_backup == null)
             return;
 
-        _user.EquippedSkin = _previousSkin;
-        _previousSkin = null;
+        _user.RestoreState(_backup);
+        _backup = null;
     }
 }

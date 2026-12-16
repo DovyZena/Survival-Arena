@@ -1,9 +1,10 @@
 using MyGame.Abilities;
+using MyGame.Iterators;
 using MyGame.Visitors;
 
 namespace MyGame;
 
-public class Map
+public class Map : IIterableCollection<Ability>, IIterableCollection<Wall>, IIterableCollection<Enemy>
 {
     private const int PlayerSize = 50;
     public const int AbilitySize = 30;
@@ -30,6 +31,17 @@ public class Map
     public IReadOnlyList<Ability> Abilities => abilities;
     public IReadOnlyList<Wall> Walls => walls;
     public IReadOnlyList<Enemy> Enemies => enemies;
+
+    // Iterator: Map gives out iterators instead of exposing how the lists are stored
+    public IIterator<Ability> CreateAbilityIterator() => new ListIterator<Ability>(abilities);
+    public IIterator<Wall> CreateWallIterator() => new ListIterator<Wall>(walls);
+    public IIterator<Enemy> CreateEnemyIterator() => new ListIterator<Enemy>(enemies);
+
+    // Aggregate: Map is a collection of abilities, walls and enemies
+    IIterator<Ability> IIterableCollection<Ability>.CreateIterator() => CreateAbilityIterator();
+    IIterator<Wall> IIterableCollection<Wall>.CreateIterator() => CreateWallIterator();
+    IIterator<Enemy> IIterableCollection<Enemy>.CreateIterator() => CreateEnemyIterator();
+
     public float EnemySpawnInterval { get; set; } = 1.8f;
     private float enemySpawnTimer;
     private int enemySpawnIndex;
@@ -258,7 +270,10 @@ public class Map
             if (!overlaps)
                 continue;
 
-            player.TakeDamage(1);
+            var damageContext = player.TakeDamage(1, enemy);
+            if (damageContext.Blocked && player.CanPassWalls)
+                continue; 
+
             return true;
         }
 
@@ -307,10 +322,7 @@ public class Map
             return;
 
         abilities.Remove(ability);
-
-        ability.Active = true;
-        player.ActiveAbility = ability;
-        ability.Activate(player);
+        ability.PickUp(player);
     }
 
     private void UpdateActiveAbility(Player player, float seconds)
@@ -320,16 +332,8 @@ public class Map
         if (ability == null)
             return;
 
-        ability.Duration -= seconds;
-
-        if (ability.Duration > 0)
-            return;
-
-        ability.Deactivate(player);
-        ability.Active = false;
-        player.ActiveAbility = null;
-
-        EjectPlayerFromWalls(player);
+        if (ability.Tick(player, seconds))
+            EjectPlayerFromWalls(player);
     }
 
     private void EjectPlayerFromWalls(Player player)

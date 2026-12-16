@@ -1,6 +1,6 @@
 namespace MyGame.Abilities;
 
-public class ShieldAbility : Ability
+public sealed class ShieldAbility : Ability
 {
     private readonly int hitsLeft = 1;
 
@@ -10,12 +10,12 @@ public class ShieldAbility : Ability
         Duration = 8f;
     }
 
-    public override void Activate(Player player)
+    protected override void ApplyEffect(Player player)
     {
         player.ShieldHits = hitsLeft;
     }
 
-    public override void Deactivate(Player player)
+    protected override void RemoveEffect(Player player)
     {
         player.ShieldHits = 0;
     }

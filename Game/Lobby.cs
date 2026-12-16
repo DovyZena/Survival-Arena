@@ -199,20 +199,15 @@ public class Lobby : GameColleague
 				var defaultSkin = DefaultSkins.First(skin =>
 					players.Values.All(player => !player.User.OwnsSkin(skin)));
 
-				players[id] = new Player
-				{
-					Id = id,
-					ConnectionId = connectionId,
-					User = new User
-					{
-						Name = $"Player {id}",
-						Coins = 100,
-						Skins = new List<string> { defaultSkin },
-						EquippedSkin = defaultSkin
-					},
-					Ready = false,
-				};
-				if (mediator != null)
+                players[id] = new Player
+                {
+                    Id = id,
+                    ConnectionId = connectionId,
+                    User = new User($"Player {id}", 100, defaultSkin),
+                    Ready = false,
+                };
+
+                if (mediator != null)
 					players[id].SetMediator(mediator);
 				sessionTokens[id] = sessionToken;
 			}
