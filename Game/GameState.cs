@@ -1,6 +1,9 @@
+using MyGame.Abilities;
+using MyGame.Iterators;
+
 namespace MyGame;
 
-public class GameState
+public class GameState : IIterableCollection<Player>
 {
     private readonly object _lock = new();
 
@@ -105,35 +108,59 @@ public class GameState
         }
     }
 
+    // Iterator: GameState gives out an iterator over its players
+    public IIterator<Player> CreatePlayerIterator() => new DictionaryIterator<int, Player>(Players);
+
+    IIterator<Player> IIterableCollection<Player>.CreateIterator() => CreatePlayerIterator();
+
+    private int snapshotCount;
+
     public Snapshot GetSnapshot()
     {
         lock (_lock)
         {
-            return new Snapshot
+            var snapshot = new Snapshot();
+
+            // Iterator: every collection is reached through the same IIterableCollection<T> interface
+            IIterableCollection<Player> playerCollection = this;
+            var playerIterator = playerCollection.CreateIterator();
+            while (playerIterator.HasNext())
             {
-                Players = Players.Values
-                    .Select(p => new PlayerSnapshot
-                    {
-                        Id = p.Id,
-                        Name = p.Name,
-                        X = p.X,
-                        Y = p.Y,
-                        Health = p.Health,
-                        Score = p.Score,
-                        Skin = p.Skin,
-                        Ability = p.ActiveAbility?.Name
-                    })
-                    .ToList(),
-                Abilities = (Map?.Abilities ?? [])
-                    .Select(a => new AbilitySnapshot
+                var p = playerIterator.Next();
+                snapshot.Players.Add(new PlayerSnapshot
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    X = p.X,
+                    Y = p.Y,
+                    Health = p.Health,
+                    Score = p.Score,
+                    Skin = p.Skin,
+                    Ability = p.ActiveAbility?.Name
+                });
+            }
+
+            if (Map != null)
+            {
+                IIterableCollection<Ability> abilityCollection = Map;
+                var abilityIterator = abilityCollection.CreateIterator();
+                while (abilityIterator.HasNext())
+                {
+                    var a = abilityIterator.Next();
+                    snapshot.Abilities.Add(new AbilitySnapshot
                     {
                         Name = a.Name,
                         X = a.X,
                         Y = a.Y
-                    })
-                    .ToList(),
-                Walls = (Map?.Walls ?? [])
-                    .Select(w => new WallSnapshot
+                    });
+                }
+
+                IIterableCollection<Wall> wallCollection = Map;
+                var wallIterator = wallCollection.CreateIterator();
+                while (wallIterator.HasNext())
+                {
+                    var w = wallIterator.Next();
+                    snapshot.Walls.Add(new WallSnapshot
                     {
                         X = w.X,
                         Y = w.Y,
@@ -142,10 +169,15 @@ public class GameState
                         IsRound = w.IsRound,
                         Color = w.Theme.Color,
                         GlowIntensity = w.Theme.GlowIntensity
-                    })
-                    .ToList(),
-                Enemies = (Map?.Enemies ?? [])
-                    .Select(e => new EnemySnapshot
+                    });
+                }
+
+                IIterableCollection<Enemy> enemyCollection = Map;
+                var enemyIterator = enemyCollection.CreateIterator();
+                while (enemyIterator.HasNext())
+                {
+                    var e = enemyIterator.Next();
+                    snapshot.Enemies.Add(new EnemySnapshot
                     {
                         Type = e.Type,
                         Color = e.Color,
@@ -159,9 +191,16 @@ public class GameState
                             SpaceBomb bomb => bomb.TimeRemaining,
                             _ => null
                         }
-                    })
-                    .ToList()
-            };
+                    });
+                }
+            }
+
+            // log about every 5 seconds (one snapshot per 33 ms frame)
+            if (snapshotCount++ % 150 == 0)
+                Console.WriteLine($"[Iterator] Snapshot: {snapshot.Players.Count} players (DictionaryIterator), " +
+                    $"{snapshot.Abilities.Count} abilities, {snapshot.Walls.Count} walls, {snapshot.Enemies.Count} enemies (ListIterator)");
+
+            return snapshot;
         }
     }
 

@@ -1,6 +1,8 @@
+using MyGame.Iterators;
+
 namespace MyGame;
 
-public class PlayerGroup : PlayerComponent
+public class PlayerGroup : PlayerComponent, IIterableCollection<Player>
 {
     public const int StartingHealth = 1;
 
@@ -85,15 +87,22 @@ public class PlayerGroup : PlayerComponent
         owner.SynchronizeHealth();
     }
 
+    // Iterator: gives out an iterator over every Player leaf in this tree
+    public IIterator<Player> CreateIterator() => new PlayerTreeIterator(this);
+
     private void SynchronizeHealth()
     {
-        foreach (var player in _players)
+        var names = new List<string>();
+        var iterator = CreateIterator();
+        while (iterator.HasNext())
         {
-            if (player is Player individual)
-                individual.Health = Health;
-            else if (player is PlayerGroup group)
-                group.SynchronizeHealth();
+            var player = iterator.Next();
+            player.Health = Health;
+            names.Add(player.Name);
         }
+
+        if (names.Count > 0)
+            Console.WriteLine($"[Iterator] PlayerTreeIterator set health {Health} for: {string.Join(", ", names)}");
     }
 
     public override bool IsAlive() => Health > 0;
