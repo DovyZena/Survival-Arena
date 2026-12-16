@@ -3,7 +3,7 @@ using MyGame.Iterators;
 
 namespace MyGame;
 
-public class Map
+public class Map : IIterableCollection<Ability>, IIterableCollection<Wall>, IIterableCollection<Enemy>
 {
     private const int PlayerSize = 50;
     public const int AbilitySize = 30;
@@ -31,6 +31,12 @@ public class Map
     public IIterator<Ability> CreateAbilityIterator() => new ListIterator<Ability>(abilities);
     public IIterator<Wall> CreateWallIterator() => new ListIterator<Wall>(walls);
     public IIterator<Enemy> CreateEnemyIterator() => new ListIterator<Enemy>(enemies);
+
+    // Aggregate: Map is a collection of abilities, walls and enemies
+    IIterator<Ability> IIterableCollection<Ability>.CreateIterator() => CreateAbilityIterator();
+    IIterator<Wall> IIterableCollection<Wall>.CreateIterator() => CreateWallIterator();
+    IIterator<Enemy> IIterableCollection<Enemy>.CreateIterator() => CreateEnemyIterator();
+
     public float EnemySpawnInterval { get; set; } = 1.8f;
     private float enemySpawnTimer;
     private int enemySpawnIndex;

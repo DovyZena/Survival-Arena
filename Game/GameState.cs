@@ -1,8 +1,9 @@
+using MyGame.Abilities;
 using MyGame.Iterators;
 
 namespace MyGame;
 
-public class GameState
+public class GameState : IIterableCollection<Player>
 {
     private readonly object _lock = new();
 
@@ -110,6 +111,8 @@ public class GameState
     // Iterator: GameState gives out an iterator over its players
     public IIterator<Player> CreatePlayerIterator() => new DictionaryIterator<int, Player>(Players);
 
+    IIterator<Player> IIterableCollection<Player>.CreateIterator() => CreatePlayerIterator();
+
     private int snapshotCount;
 
     public Snapshot GetSnapshot()
@@ -118,7 +121,9 @@ public class GameState
         {
             var snapshot = new Snapshot();
 
-            var playerIterator = CreatePlayerIterator();
+            // Iterator: every collection is reached through the same IIterableCollection<T> interface
+            IIterableCollection<Player> playerCollection = this;
+            var playerIterator = playerCollection.CreateIterator();
             while (playerIterator.HasNext())
             {
                 var p = playerIterator.Next();
@@ -137,7 +142,8 @@ public class GameState
 
             if (Map != null)
             {
-                var abilityIterator = Map.CreateAbilityIterator();
+                IIterableCollection<Ability> abilityCollection = Map;
+                var abilityIterator = abilityCollection.CreateIterator();
                 while (abilityIterator.HasNext())
                 {
                     var a = abilityIterator.Next();
@@ -149,7 +155,8 @@ public class GameState
                     });
                 }
 
-                var wallIterator = Map.CreateWallIterator();
+                IIterableCollection<Wall> wallCollection = Map;
+                var wallIterator = wallCollection.CreateIterator();
                 while (wallIterator.HasNext())
                 {
                     var w = wallIterator.Next();
@@ -165,7 +172,8 @@ public class GameState
                     });
                 }
 
-                var enemyIterator = Map.CreateEnemyIterator();
+                IIterableCollection<Enemy> enemyCollection = Map;
+                var enemyIterator = enemyCollection.CreateIterator();
                 while (enemyIterator.HasNext())
                 {
                     var e = enemyIterator.Next();
