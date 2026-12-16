@@ -19,6 +19,14 @@ public class DefaultMapBuilder : IMapBuilder
         var map = GetMap();
         var random = new Random();
 
+        var staticGroup = new WallGroup("StaticWalls");
+        var movingGroup = new WallGroup("MovingWalls");
+        map.AddWall(staticGroup);
+        map.AddWall(movingGroup);
+
+        staticGroup.Add(CreateLFormWall(550, 350, "L-Wall #1"));
+        staticGroup.Add(CreateLFormWall(1550, 1250, "L-Wall #2"));
+
         var maxWidth = Math.Min(MaxWallSize, map.Width);
         var maxHeight = Math.Min(MaxWallSize, map.Height);
         var attempts = 0;
@@ -43,8 +51,12 @@ public class DefaultMapBuilder : IMapBuilder
                 OverlapsStartingPosition(wall))
                 continue;
 
-            map.AddWall(wall);
+            if (isMoving)
+                movingGroup.Add(wall);
+            else
+                staticGroup.Add(wall);
         }
+        Console.WriteLine($"[WallGroup] DefaultMap: MapWalls -> StaticWalls ({staticGroup.Children.Count}), MovingWalls ({movingGroup.Children.Count})");
 
     }
 
@@ -65,5 +77,13 @@ public class DefaultMapBuilder : IMapBuilder
         return startingXPositions.Any(x =>
             x < wall.X + wall.Width && wall.X < x + 50 &&
             900 < wall.Y + wall.Height && wall.Y < 950);
+    }
+    private WallGroup CreateLFormWall(float x, float y, string name)
+    {
+        var group = new WallGroup(name);
+        group.Add(new StaticWall(x, y, 140, 40, wallTheme));
+        group.Add(new StaticWall(x, y + 40, 40, 100, wallTheme));
+        group.SetTheme(new DefaultWallTheme());
+        return group;
     }
 }

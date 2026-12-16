@@ -12,7 +12,7 @@ public class Map : IIterableCollection<Ability>, IIterableCollection<Wall>, IIte
     // Map uses the factory and never calls "new SpeedBoostAbility()" itself
     private readonly AbilityFactory abilityFactory = new();
     private readonly List<Ability> abilities = new();
-    private readonly List<Wall> walls = new();
+    private readonly WallGroup wallRoot = new("MapWalls");
     private readonly List<Enemy> enemies = new();
     private readonly Dictionary<Enemy, (IEnemy Decorator, float Timer)> rocketSpeedDecorators = new();
     private readonly Random random = new();
@@ -29,12 +29,12 @@ public class Map : IIterableCollection<Ability>, IIterableCollection<Wall>, IIte
     public float AbilitySpawnInterval { get; set; } = 2f;
 
     public IReadOnlyList<Ability> Abilities => abilities;
-    public IReadOnlyList<Wall> Walls => walls;
+    public IReadOnlyList<Wall> Walls => wallRoot.GetWalls();
     public IReadOnlyList<Enemy> Enemies => enemies;
 
     // Iterator: Map gives out iterators instead of exposing how the lists are stored
     public IIterator<Ability> CreateAbilityIterator() => new ListIterator<Ability>(abilities);
-    public IIterator<Wall> CreateWallIterator() => new ListIterator<Wall>(walls);
+    public IIterator<Wall> CreateWallIterator() => new ListIterator<Wall>(wallRoot.GetWalls());
     public IIterator<Enemy> CreateEnemyIterator() => new ListIterator<Enemy>(enemies);
 
     // Aggregate: Map is a collection of abilities, walls and enemies
@@ -54,10 +54,11 @@ public class Map : IIterableCollection<Ability>, IIterableCollection<Wall>, IIte
         wallHitVisitor = new WallHitVisitor(this);
     }
 
-    public void AddWall(Wall wall)
+    public void AddWall(IWallComponent wall)
     {
-        walls.Add(wall);
+        wallRoot.Add(wall);
     }
+    public void SetWallTheme(IWallTheme theme) => wallRoot.SetTheme(theme);
 
     public Ability? AddAbility(AbilityType type)
     {
@@ -83,35 +84,14 @@ public class Map : IIterableCollection<Ability>, IIterableCollection<Wall>, IIte
         return null;
     }
 
-    public bool IntersectsWall(float x, float y, float width, float height)
-    {
-        return walls.Any(wall => wall.IsRound
-            ? CircleIntersectsRectangle(wall, x, y, width, height)
-            : x < wall.X + wall.Width && wall.X < x + width &&
-              y < wall.Y + wall.Height && wall.Y < y + height);
-    }
-
-    private static bool CircleIntersectsRectangle(Wall circle, float x, float y, float width, float height)
-    {
-        var centerX = circle.X + circle.Width / 2f;
-        var centerY = circle.Y + circle.Height / 2f;
-        var closestX = Math.Clamp(centerX, x, x + width);
-        var closestY = Math.Clamp(centerY, y, y + height);
-        var deltaX = centerX - closestX;
-        var deltaY = centerY - closestY;
-        var radius = Math.Min(circle.Width, circle.Height) / 2f;
-
-        return deltaX * deltaX + deltaY * deltaY < radius * radius;
-    }
+    public bool IntersectsWall(float x, float y, float width, float height) =>
+    wallRoot.Intersects(x, y, width, height);
 
     public void Update(float seconds, IEnumerable<Player> players)
     {
         var playerList = players.ToList();
 
-        foreach (var wall in walls)
-        {
-            wall.Update(seconds);
-        }
+        wallRoot.Update(seconds);
 
         SpawnEnemies(seconds, playerList);
         var splitLasers = new List<Enemy>();
@@ -341,7 +321,7 @@ public class Map : IIterableCollection<Ability>, IIterableCollection<Wall>, IIte
         if (!IntersectsWall(player.X, player.Y, PlayerSize, PlayerSize))
             return;
 
-        var candidates = walls.SelectMany(wall => new[]
+        var candidates = wallRoot.GetWalls().SelectMany(wall => new[]
         {
             (X: wall.X - PlayerSize, Y: player.Y),
             (X: wall.X + wall.Width, Y: player.Y),

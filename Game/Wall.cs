@@ -1,6 +1,6 @@
 namespace MyGame;
 
-public abstract class Wall
+public abstract class Wall : IWallComponent
 {
     public float X { get; set; }
     public float Y { get; set; }
@@ -22,6 +22,24 @@ public abstract class Wall
     public virtual void Update(float seconds)
     {
     }
+    public bool Intersects(float x, float y, float width, float height)
+    {
+        if (IsRound)
+        {
+            var centerX = X + Width / 2f;
+            var centerY = Y + Height / 2f;
+            var closestX = Math.Clamp(centerX, x, x + width);
+            var closestY = Math.Clamp(centerY, y, y + height);
+            var deltaX = centerX - closestX;
+            var deltaY = centerY - closestY;
+            var radius = Math.Min(Width, Height) / 2f;
+            return deltaX * deltaX + deltaY * deltaY < radius * radius;
+        }
+        return x < X + Width && X < x + width &&
+               y < Y + Height && Y < y + height;
+    }
+    public void SetTheme(IWallTheme theme) => Theme = theme;
+    public List<Wall> GetWalls() => new() { this };
 }
 
 public class StaticWall : Wall
