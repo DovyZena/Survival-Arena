@@ -2,13 +2,11 @@ namespace MyGame;
 
 public sealed class ConcreteGameMediator : GameMediator
 {
-    public Player? Player { get; private set; }
     public Lobby? Lobby { get; private set; }
     public Scoreboard? Scoreboard { get; private set; }
 
     public void SetPlayer(Player player)
     {
-        Player = player;
         player.SetMediator(this);
     }
 
@@ -29,7 +27,6 @@ public sealed class ConcreteGameMediator : GameMediator
         switch (eventName)
         {
             case "PlayerDied" when sender is Player player && Scoreboard != null:
-                Player = player;
                 Scoreboard.IncreaseScore(player.Id, player.Name, player.SurvivalTimeSeconds);
                 break;
 
