@@ -1,11 +1,13 @@
 using MyGame.Abilities;
 using MyGame.Iterators;
+using MyGame.Visitors;
 
 namespace MyGame;
 
 public class GameState : IIterableCollection<Player>
 {
     private readonly object _lock = new();
+    private readonly EnemySnapshotVisitor enemySnapshotVisitor = new();
 
     public Dictionary<int, Player> Players { get; } = new();
     public Dictionary<string, int> ConnToPlayer { get; } = new();
@@ -177,21 +179,7 @@ public class GameState : IIterableCollection<Player>
                 while (enemyIterator.HasNext())
                 {
                     var e = enemyIterator.Next();
-                    snapshot.Enemies.Add(new EnemySnapshot
-                    {
-                        Type = e.Type,
-                        Color = e.Color,
-                        X = e.X,
-                        Y = e.Y,
-                        Width = e.Width,
-                        Height = e.Height,
-                        TimeRemaining = e switch
-                        {
-                            Bomb bomb => bomb.TimeRemaining,
-                            SpaceBomb bomb => bomb.TimeRemaining,
-                            _ => null
-                        }
-                    });
+                    snapshot.Enemies.Add(e.Accept(enemySnapshotVisitor));
                 }
             }
 

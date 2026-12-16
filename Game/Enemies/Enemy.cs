@@ -1,3 +1,5 @@
+using MyGame.Visitors;
+
 public class Enemy : IEnemy, IPrototype
 {
     // Mutable reference data makes shallow-versus-deep copy behavior observable.
@@ -33,6 +35,12 @@ public class Enemy : IEnemy, IPrototype
         var clone = new Enemy((int)X, (int)Y, Speed);
         CopyTo(clone);
         return clone;
+    }
+
+    // Visitor: each concrete enemy overrides Accept and calls its own Visit method
+    public virtual T Accept<T>(IEnemyVisitor<T> visitor)
+    {
+        throw new NotSupportedException($"{Type} does not accept visitors");
     }
 
     protected void CopyTo(Enemy clone)

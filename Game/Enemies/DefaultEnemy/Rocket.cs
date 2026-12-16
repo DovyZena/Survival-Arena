@@ -1,3 +1,5 @@
+using MyGame.Visitors;
+
 public class Rocket : Enemy
 {
     readonly double width;
@@ -23,4 +25,6 @@ public class Rocket : Enemy
         CopyTo(clone);
         return clone;
     }
+
+    public override T Accept<T>(IEnemyVisitor<T> visitor) => visitor.VisitRocket(this);
 }
