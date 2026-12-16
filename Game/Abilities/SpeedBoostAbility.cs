@@ -1,6 +1,6 @@
 namespace MyGame.Abilities;
 
-public class SpeedBoostAbility : Ability
+public sealed class SpeedBoostAbility : Ability
 {
     private readonly double speedMultiplier = 1.5;
 
@@ -10,7 +10,7 @@ public class SpeedBoostAbility : Ability
         Duration = 5f;
     }
 
-    public override void Activate(Player player)
+    protected override void ApplyEffect(Player player)
     {
         player.Speed *= (float)speedMultiplier;
 
@@ -19,7 +19,7 @@ public class SpeedBoostAbility : Ability
         player.VY *= (float)speedMultiplier;
     }
 
-    public override void Deactivate(Player player)
+    protected override void RemoveEffect(Player player)
     {
         player.Speed /= (float)speedMultiplier;
         player.VX /= (float)speedMultiplier;
