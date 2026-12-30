@@ -4,6 +4,24 @@ using MyGame.Events;
 using MyGame.Rendering;
 using Microsoft.AspNetCore.SignalR;
 
+if (args.Length > 0 && args[0].Equals("--flyweight-benchmark", StringComparison.OrdinalIgnoreCase))
+{
+    var count = args.Length > 1 && int.TryParse(args[1], out var parsedCount) && parsedCount > 0
+        ? parsedCount
+        : 1_000_000;
+    FlyweightBenchmark.Run(count);
+    return;
+}
+
+if (args.Length > 0 && args[0].Equals("--proxy-benchmark", StringComparison.OrdinalIgnoreCase))
+{
+    var count = args.Length > 1 && int.TryParse(args[1], out var parsedCount) && parsedCount > 0
+        ? parsedCount
+        : 500_000;
+    ProxyBenchmark.Run(count);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSignalR();

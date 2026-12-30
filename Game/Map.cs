@@ -1,5 +1,4 @@
 using MyGame.Abilities;
-using MyGame.Interpreter;
 
 namespace MyGame;
 
@@ -18,12 +17,6 @@ public class Map
     private readonly bool useSpaceEnemies;
     private readonly bool isTestLab;
     private readonly Dictionary<string, (float Interval, float Timer)> testLabSpawns = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, ICommandExpression> expressions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["/spawn"] = new SpawnExpression(), ["/build"] = new BuildExpression(),
-        ["/give"] = new GiveExpression(), ["/help"] = new HelpExpression()
-    };
-
     private float abilitySpawnTimer;
 
     public int Width { get; }
@@ -43,15 +36,6 @@ public class Map
         Height = height;
         this.useSpaceEnemies = useSpaceEnemies;
         this.isTestLab = isTestLab;
-    }
-
-    public string ExecuteCommand(string command, int playerId)
-    {
-        var tokens = command.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (tokens.Length == 0) return "Enter a command. Use /help for commands.";
-        return expressions.TryGetValue(tokens[0], out var expression)
-            ? expression.Interpret(this, tokens.Skip(1).ToArray(), playerId)
-            : "Unknown command. Use /help for commands.";
     }
 
     public string ConfigureEnemySpawn(string type, float interval)

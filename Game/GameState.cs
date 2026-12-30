@@ -1,9 +1,18 @@
+using MyGame.Interpreter;
+
 namespace MyGame;
 
 public class GameState
 {
     private readonly object _lock = new();
     private MapType currentMapType;
+    private readonly Dictionary<string, ICommandExpression> _commandExpressions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/spawn"] = new SpawnExpression(),
+        ["/build"] = new BuildExpression(),
+        ["/give"] = new GiveExpression(),
+        ["/help"] = new HelpExpression()
+    };
 
     public Dictionary<int, Player> Players { get; } = new();
     public Dictionary<string, int> ConnToPlayer { get; } = new();
@@ -71,7 +80,12 @@ public class GameState
             var playerId = Players.Values.FirstOrDefault(player => player.Health > 0)?.Id
                 ?? Players.Keys.FirstOrDefault();
             if (playerId == 0) return "There are no players in the active game.";
-            return Map.ExecuteCommand(command, playerId);
+            var tokens = command.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (tokens.Length == 0) return "Enter a command. Use /help for commands.";
+
+            return _commandExpressions.TryGetValue(tokens[0], out var expression)
+                ? expression.Interpret(Map, tokens.Skip(1).ToArray(), playerId)
+                : "Unknown command. Use /help for commands.";
         }
     }
 
